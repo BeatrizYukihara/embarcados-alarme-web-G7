@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
+import { DEMO, estatisticasDemo } from '../lib/demo.js';
 
 const PERIODOS = { '24h': 1, '7d': 7, '30d': 30 };
 
@@ -18,6 +19,7 @@ export default function Estatisticas() {
 
   useEffect(() => {
     const de = new Date(Date.now() - PERIODOS[periodo] * 86400e3).toISOString();
+    if (DEMO) { setDados(estatisticasDemo({ incluirTeste: teste })); return; }
     // Mesma função que o agente usa: o cálculo é do backend (Postgres).
     supabase.rpc('calcular_estatisticas', { p_de: de, p_ate: new Date().toISOString(), p_incluir_teste: teste })
       .then(({ data, error }) => { if (error) setErro(error.message); else { setErro(null); setDados(data); } });

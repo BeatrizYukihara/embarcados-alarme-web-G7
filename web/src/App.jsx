@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, configurado } from './lib/supabase.js';
+import { DEMO } from './lib/demo.js';
+import Simulador from './components/Simulador.jsx';
 import Login from './pages/Login.jsx';
 import Painel from './pages/Painel.jsx';
 import Historico from './pages/Historico.jsx';
@@ -14,6 +16,7 @@ const ABAS = [
 ];
 
 export default function App() {
+  if (DEMO) return <Casca sair={null} demo />;
   if (!configurado) {
     return (
       <div className="login">
@@ -27,7 +30,6 @@ export default function App() {
 
 function AppLogado() {
   const [sessao, setSessao] = useState(undefined);
-  const [aba, setAba] = useState('painel');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessao(data.session));
@@ -37,13 +39,17 @@ function AppLogado() {
 
   if (sessao === undefined) return <div className="carregando">Carregando…</div>;
   if (!sessao) return <Login />;
+  return <Casca sair={() => supabase.auth.signOut()} />;
+}
 
+function Casca({ sair, demo }) {
+  const [aba, setAba] = useState('painel');
   const Atual = ABAS.find((a) => a.id === aba).C;
   return (
     <div className="app">
       <header className="topo">
-        <strong>Alarme G7</strong>
-        <button className="link" onClick={() => supabase.auth.signOut()}>Sair</button>
+        <strong>Alarme G7{demo && <span className="tag azul" style={{ marginLeft: 8 }}>DEMO</span>}</strong>
+        {sair && <button className="link" onClick={sair}>Sair</button>}
       </header>
       <main className="conteudo"><Atual irPara={setAba} /></main>
       <nav className="abas">
@@ -51,6 +57,7 @@ function AppLogado() {
           <button key={a.id} className={a.id === aba ? 'ativa' : ''} onClick={() => setAba(a.id)}>{a.nome}</button>
         ))}
       </nav>
+      {demo && <Simulador />}
     </div>
   );
 }

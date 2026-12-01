@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase.js';
+import { DEMO, ler, ouvir } from './demo.js';
 
 /**
  * Lê uma tabela e mantém atualizada via Supabase Realtime.
@@ -10,6 +11,15 @@ export function useTabela(tabela, chave, { ordem, limite } = {}) {
   const [erro, setErro] = useState(null);
 
   useEffect(() => {
+    if (DEMO) {
+      const carregar = () => {
+        let l = [...ler(tabela)];
+        if (ordem) l.sort((a, b) => String(b[ordem]).localeCompare(String(a[ordem])));
+        setLinhas(limite ? l.slice(0, limite) : l);
+      };
+      carregar();
+      return ouvir((t) => t === tabela && carregar());
+    }
     let ativo = true;
     let q = supabase.from(tabela).select('*');
     if (ordem) q = q.order(ordem, { ascending: false });
