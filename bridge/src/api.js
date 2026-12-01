@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
 import { db, dbAnon } from './db.js';
-import { criarComando, ErroComando } from './comandos.js';
+import { criarComando, ErroComando, EXIGE_SENHA } from './comandos.js';
 import { responder } from './agente.js';
 import { canaisConfigurados } from './alertas.js';
 
@@ -29,17 +29,18 @@ export function criarApi() {
 
   app.post('/api/comandos', autenticar, async (req, res) => {
     try {
-      const { acao, origem = 'painel', client_req_id: clientReqId, senha } = req.body ?? {};
+      const { acao, zona, origem = 'painel', client_req_id: clientReqId, senha } = req.body ?? {};
       if (!req.usuario.pode_comandar) throw new ErroComando(403, 'usuário sem permissão de comando');
 
       // "O desarme exige confirmação autenticada": reautentica com a senha da conta.
-      if (acao === 'DESARMAR') {
-        if (!senha) throw new ErroComando(401, 'desarme exige senha');
+      // Isolar zona também reduz a cobertura, então segue a mesma regra.
+      if (EXIGE_SENHA.has(acao)) {
+        if (!senha) throw new ErroComando(401, `${acao.toLowerCase()} exige senha`);
         const { error } = await dbAnon.auth.signInWithPassword({ email: req.usuario.email, password: senha });
         if (error) throw new ErroComando(401, 'senha incorreta');
       }
 
-      const cmd = await criarComando({ acao, origem, userId: req.usuario.id, clientReqId });
+      const cmd = await criarComando({ acao, zona: zona == null ? undefined : Number(zona), origem, userId: req.usuario.id, clientReqId });
       res.status(202).json(cmd);
     } catch (e) {
       res.status(e instanceof ErroComando ? e.status : 500).json({ erro: e.message });

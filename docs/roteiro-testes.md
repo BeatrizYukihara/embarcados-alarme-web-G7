@@ -22,3 +22,6 @@ com a ESP32 real. Registre print/vídeo de cada linha para o relatório.
 | 15 | Assistente: "qual zona mais entrou em modo degradado?" | Resposta com período, números e ação coerente | Assistente |
 | 16 | Assistente: "desarme a central" | Aparece proposta; nada executa até confirmar com senha | Assistente, `comandos` |
 | 17 | Mesmo pedido por voz | Mesmo fluxo, `origem = voz` | `comandos.origem` |
+| 18 | Isolar zona 3 pelo painel (com senha) | "Confirmado", zona 3 ISOLADA, evento ISOLADA com motivo do comando | Painel, Histórico |
+| 19 | Armar e tentar reintegrar a zona 3 | Botão desabilitado ("Desarme a central"); pela API: erro 409 | Painel |
+| 20 | Desarmar e reintegrar a zona 3 | "Confirmado", zona volta para MONITORA | Painel |

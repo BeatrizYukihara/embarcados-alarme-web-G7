@@ -68,7 +68,7 @@ setInterval(() => { if (c.connected) { pub(T.conexao, { status: 'online', ts: ag
 
 c.on('message', (_t, buf) => {
   const cmd = JSON.parse(buf.toString());
-  console.log('<< comando', cmd.cmd_id, cmd.acao);
+  console.log('<< comando', cmd.cmd_id, cmd.acao, cmd.zona ? `z${cmd.zona}` : '');
   if (s.mudo) return console.log('   (mudo: sem resposta)');
   if (s.respostas.has(cmd.cmd_id)) { // mesmo cmd_id: devolve o resultado conhecido
     console.log('   cmd_id repetido: reenviando resposta conhecida');
@@ -80,6 +80,19 @@ c.on('message', (_t, buf) => {
   } else if (s.recusarProximo) {
     s.recusarProximo = false;
     r = { cmd_id: cmd.cmd_id, resultado: 'RECUSADO', estado_central: s.central.estado, motivo: 'FPGA recusou (zona em alarme)', ts: agora() };
+  } else if (cmd.acao === 'ISOLAR' || cmd.acao === 'REINTEGRAR') {
+    const z = Z(cmd.zona);
+    if (!z) {
+      r = { cmd_id: cmd.cmd_id, resultado: 'RECUSADO', estado_central: s.central.estado, motivo: 'zona inválida', ts: agora() };
+    } else if (cmd.acao === 'REINTEGRAR' && s.central.estado !== 'DESARMADA') {
+      // ISOLADA -> MONITORA só com EN=1 e central desarmada
+      r = { cmd_id: cmd.cmd_id, resultado: 'RECUSADO', estado_central: s.central.estado, motivo: 'central armada', ts: agora() };
+    } else {
+      const iso = cmd.acao === 'ISOLAR';
+      z.isolada = iso; z.deg = iso; z.al = false; z.inc = null; z.estado = iso ? 'ISOLADA' : 'MONITORA';
+      evento(z.zona, iso ? 'ISOLADA' : 'REINTEGRADA', { degradado: iso, motivo: `comando ${cmd.cmd_id} (EN=${iso ? 0 : 1})` });
+      r = { cmd_id: cmd.cmd_id, resultado: 'CONFIRMADO', estado_central: s.central.estado, motivo: 'CMD_ACK recebido', ts: agora() };
+    }
   } else {
     const arm = cmd.acao === 'ARMAR';
     s.central.estado = arm ? 'ARMADA' : 'DESARMADA';

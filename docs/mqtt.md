@@ -134,8 +134,9 @@ Se a ponte não recebe heartbeat por 90 s, marca a ligação como `sem_sinal` no
 | Campo | Regra |
 |---|---|
 | `cmd_id` | UUID gerado pela ponte. |
-| `acao` | `ARMAR` ou `DESARMAR`. |
-| `alvo` | Estado-alvo esperado da central (`ARMADA` ou `DESARMADA`). |
+| `acao` | `ARMAR`, `DESARMAR`, `ISOLAR` ou `REINTEGRAR`. |
+| `alvo` | Estado-alvo esperado: `ARMADA`/`DESARMADA` (central) ou `ISOLADA`/`MONITORA` (zona). |
+| `zona` | Só em `ISOLAR`/`REINTEGRAR`: zona 1 a 4. |
 | `expira_em` | Validade curta (padrão 15 s). |
 | `origem` | `painel`, `voz` ou `agente`. Só informativo: a ponte já autorizou. |
 
@@ -144,7 +145,19 @@ O que a ESP32 **deve** fazer ao receber:
 1. Se `cmd_id` já foi processado (guardar os últimos ~16 em RAM/NVS), **republicar a resposta conhecida** e não acionar o FPGA de novo.
 2. Se `expira_em` já passou (relógio via NTP), responder `EXPIRADO` sem acionar o FPGA.
 3. Se não tem hora válida (NTP não sincronizou), responder `RECUSADO` com motivo `sem_relogio`.
-4. Caso contrário, acionar `ARM_REQ` / `DISARM_REQ`, esperar `CMD_ACK` do FPGA e ler o estado efetivo.
+4. Caso contrário, acionar `ARM_REQ` / `DISARM_REQ` (ou `ISO_REQ` com a zona, ver abaixo), esperar `CMD_ACK` do FPGA e ler o estado efetivo.
+
+### Isolar e reintegrar zona pelo app
+
+Exemplo: `{"cmd_id":"...","acao":"ISOLAR","alvo":"ISOLADA","zona":3,"emitido_em":"...","expira_em":"...","origem":"painel"}`
+
+- No FPGA, o enable de cada zona combina a chave local e o pedido remoto:
+  `EN_Z = SW_Z AND NOT ISO_REMOTO_Z`. A chave da Basys continua isolando mesmo sem rede.
+- A ESP32 pede pelo GPIO `ISO_REQ` com a zona e o sentido (isolar/reintegrar) no barramento `DADOS`;
+  o FPGA responde com `CMD_ACK` + resultado, como no arme.
+- Reintegrar só é aceito com a central **desarmada** (transição ISOLADA → MONITORA da MEF da zona).
+  Com a central armada, o FPGA responde `RECUSADO`.
+- Na nuvem, `ISOLAR` exige a senha do usuário (reduz a cobertura, igual ao desarme).
 
 ### resposta (ESP → ponte)
 

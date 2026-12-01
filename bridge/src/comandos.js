@@ -4,7 +4,11 @@ import { db } from './db.js';
 import { config, topicos } from './config.js';
 import { validarResposta } from './validacao.js';
 
-const ALVO = { ARMAR: 'ARMADA', DESARMAR: 'DESARMADA' };
+const ALVO = { ARMAR: 'ARMADA', DESARMAR: 'DESARMADA', ISOLAR: 'ISOLADA', REINTEGRAR: 'MONITORA' };
+const DE_ZONA = new Set(['ISOLAR', 'REINTEGRAR']);
+
+// Ações que reduzem a proteção e por isso exigem senha (reautenticação).
+export const EXIGE_SENHA = new Set(['DESARMAR', 'ISOLAR']);
 const FOLGA_MS = 5000; // espera extra depois de expira_em antes de marcar SEM_CONFIRMACAO
 
 let publicar = null;
@@ -18,8 +22,11 @@ export class ErroComando extends Error {
  * Cria e envia um comando. Idempotente por client_req_id:
  * o mesmo pedido repetido (duplo clique, reenvio do app) devolve o comando já existente.
  */
-export async function criarComando({ acao, origem, userId, clientReqId }) {
-  if (!ALVO[acao]) throw new ErroComando(400, 'acao deve ser ARMAR ou DESARMAR');
+export async function criarComando({ acao, zona, origem, userId, clientReqId }) {
+  if (!ALVO[acao]) throw new ErroComando(400, 'acao deve ser ARMAR, DESARMAR, ISOLAR ou REINTEGRAR');
+  const deZona = DE_ZONA.has(acao);
+  if (deZona && !(Number.isInteger(zona) && zona >= 1 && zona <= 4)) throw new ErroComando(400, 'zona deve ser 1..4');
+  if (!deZona) zona = null;
   if (!['painel', 'voz', 'agente'].includes(origem)) throw new ErroComando(400, 'origem inválida');
   if (!publicar) throw new ErroComando(503, 'ponte ainda não conectou ao broker');
 
@@ -28,10 +35,19 @@ export async function criarComando({ acao, origem, userId, clientReqId }) {
     if (existente) return existente;
   }
 
-  // Regra: não manda comando se a central já está no estado-alvo.
-  const { data: central } = await db.from('estado_atual').select('estado').eq('zona', 0).single();
-  if (central?.estado === ALVO[acao]) {
+  // Pré-checagens (o FPGA confere de novo e tem a palavra final).
+  const { data: estados } = await db.from('estado_atual').select('zona, estado, isolada');
+  const central = estados?.find((e) => e.zona === 0);
+  if (!deZona && central?.estado === ALVO[acao]) {
     throw new ErroComando(409, `central já está ${ALVO[acao]}`);
+  }
+  if (deZona) {
+    const z = estados?.find((e) => e.zona === zona);
+    if (acao === 'ISOLAR' && z?.isolada) throw new ErroComando(409, `zona ${zona} já está isolada`);
+    if (acao === 'REINTEGRAR' && !z?.isolada) throw new ErroComando(409, `zona ${zona} não está isolada`);
+    if (acao === 'REINTEGRAR' && central?.estado !== 'DESARMADA') {
+      throw new ErroComando(409, 'reintegrar zona exige a central desarmada');
+    }
   }
 
   const agora = new Date();
@@ -40,6 +56,7 @@ export async function criarComando({ acao, origem, userId, clientReqId }) {
     client_req_id: clientReqId ?? null,
     acao,
     alvo: ALVO[acao],
+    zona,
     origem,
     solicitado_por: userId,
     emitido_em: agora.toISOString(),
@@ -61,13 +78,14 @@ export async function criarComando({ acao, origem, userId, clientReqId }) {
     cmd_id: cmd.cmd_id,
     acao: cmd.acao,
     alvo: cmd.alvo,
+    ...(zona ? { zona } : {}),
     emitido_em: cmd.emitido_em,
     expira_em: cmd.expira_em,
     origem: cmd.origem,
   };
   try {
     await publicar(topicos.comando, mensagem); // QoS 1, retain false
-    console.log(`[comando] ${cmd.cmd_id} ${acao} enviado (expira ${cmd.expira_em})`);
+    console.log(`[comando] ${cmd.cmd_id} ${acao}${zona ? ' z' + zona : ''} enviado (expira ${cmd.expira_em})`);
   } catch (e) {
     await db.from('comandos').update({ status: 'ERRO_ENVIO', motivo: String(e.message) }).eq('cmd_id', cmd.cmd_id);
     throw new ErroComando(502, `falha ao publicar no broker: ${e.message}`);

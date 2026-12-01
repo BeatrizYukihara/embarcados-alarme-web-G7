@@ -39,6 +39,19 @@ begin
   end if;
 end $$;
 
+-- Comandos de zona: zona obrigatória em ISOLAR/REINTEGRAR e proibida em ARMAR
+insert into public.comandos (acao, alvo, zona, origem, expira_em) values ('ISOLAR', 'ISOLADA', 3, 'painel', now());
+do $$ begin
+  begin
+    insert into public.comandos (acao, alvo, origem, expira_em) values ('ISOLAR', 'ISOLADA', 'painel', now());
+    raise exception 'aceitou ISOLAR sem zona';
+  exception when check_violation then null; end;
+  begin
+    insert into public.comandos (acao, alvo, zona, origem, expira_em) values ('ARMAR', 'ARMADA', 1, 'painel', now());
+    raise exception 'aceitou ARMAR com zona';
+  exception when check_violation then null; end;
+end $$;
+
 -- RLS: não membro não lê; membro lê
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a', 'membro@x'), ('00000000-0000-0000-0000-00000000000b', 'outro@x');
 insert into public.membros values ('00000000-0000-0000-0000-00000000000a', 'Membro', true);

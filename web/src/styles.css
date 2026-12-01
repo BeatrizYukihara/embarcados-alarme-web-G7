@@ -97,3 +97,8 @@ small { display: block; color: var(--fraco); font-size: .8rem; margin-top: 4px; 
   .grade-zonas { grid-template-columns: repeat(4, 1fr); }
   .entrada { max-width: 960px; margin: 0 auto; }
 }
+
+button.pequeno { min-height: 36px; padding: 6px 10px; font-size: .85rem; margin-top: 8px; width: 100%; }
+.zona .senha { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.zona .senha .linha button { margin-top: 0; }
+small.erro, small.status-cmd { margin-top: 6px; }
