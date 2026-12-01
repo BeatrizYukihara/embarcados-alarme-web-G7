@@ -1,0 +1,111 @@
+// Caminho do comando: painel/agente -> (API autentica) -> aqui -> MQTT -> ESP32 -> FPGA.
+import { randomUUID } from 'node:crypto';
+import { db } from './db.js';
+import { config, topicos } from './config.js';
+import { validarResposta } from './validacao.js';
+
+const ALVO = { ARMAR: 'ARMADA', DESARMAR: 'DESARMADA' };
+const FOLGA_MS = 5000; // espera extra depois de expira_em antes de marcar SEM_CONFIRMACAO
+
+let publicar = null;
+export function usarPublicador(fn) { publicar = fn; }
+
+export class ErroComando extends Error {
+  constructor(status, msg) { super(msg); this.status = status; }
+}
+
+/**
+ * Cria e envia um comando. Idempotente por client_req_id:
+ * o mesmo pedido repetido (duplo clique, reenvio do app) devolve o comando já existente.
+ */
+export async function criarComando({ acao, origem, userId, clientReqId }) {
+  if (!ALVO[acao]) throw new ErroComando(400, 'acao deve ser ARMAR ou DESARMAR');
+  if (!['painel', 'voz', 'agente'].includes(origem)) throw new ErroComando(400, 'origem inválida');
+  if (!publicar) throw new ErroComando(503, 'ponte ainda não conectou ao broker');
+
+  if (clientReqId) {
+    const { data: existente } = await db.from('comandos').select('*').eq('client_req_id', clientReqId).maybeSingle();
+    if (existente) return existente;
+  }
+
+  // Regra: não manda comando se a central já está no estado-alvo.
+  const { data: central } = await db.from('estado_atual').select('estado').eq('zona', 0).single();
+  if (central?.estado === ALVO[acao]) {
+    throw new ErroComando(409, `central já está ${ALVO[acao]}`);
+  }
+
+  const agora = new Date();
+  const cmd = {
+    cmd_id: randomUUID(),
+    client_req_id: clientReqId ?? null,
+    acao,
+    alvo: ALVO[acao],
+    origem,
+    solicitado_por: userId,
+    emitido_em: agora.toISOString(),
+    expira_em: new Date(agora.getTime() + config.comandoValidadeS * 1000).toISOString(),
+    status: 'PENDENTE',
+  };
+
+  const { error } = await db.from('comandos').insert(cmd);
+  if (error) {
+    // corrida de dois pedidos com o mesmo client_req_id
+    if (error.code === '23505' && clientReqId) {
+      const { data } = await db.from('comandos').select('*').eq('client_req_id', clientReqId).single();
+      return data;
+    }
+    throw new ErroComando(500, `insert comandos: ${error.message}`);
+  }
+
+  const mensagem = {
+    cmd_id: cmd.cmd_id,
+    acao: cmd.acao,
+    alvo: cmd.alvo,
+    emitido_em: cmd.emitido_em,
+    expira_em: cmd.expira_em,
+    origem: cmd.origem,
+  };
+  try {
+    await publicar(topicos.comando, mensagem); // QoS 1, retain false
+    console.log(`[comando] ${cmd.cmd_id} ${acao} enviado (expira ${cmd.expira_em})`);
+  } catch (e) {
+    await db.from('comandos').update({ status: 'ERRO_ENVIO', motivo: String(e.message) }).eq('cmd_id', cmd.cmd_id);
+    throw new ErroComando(502, `falha ao publicar no broker: ${e.message}`);
+  }
+  return cmd;
+}
+
+export async function tratarResposta(msg) {
+  const { erros } = validarResposta(msg);
+  if (erros.length) {
+    console.warn('[resposta] descartada:', erros.join('; '));
+    return;
+  }
+  // Só atualiza se ainda estiver pendente: resposta repetida não muda o resultado.
+  const { data, error } = await db.from('comandos')
+    .update({
+      status: msg.resultado,
+      estado_central: msg.estado_central ?? null,
+      motivo: msg.motivo ?? null,
+      respondido_em: new Date().toISOString(),
+    })
+    .eq('cmd_id', msg.cmd_id)
+    .eq('status', 'PENDENTE')
+    .select('cmd_id');
+  if (error) throw new Error(`update comandos: ${error.message}`);
+  console.log(`[resposta] ${msg.cmd_id} ${msg.resultado}${data?.length ? '' : ' (já resolvido ou desconhecido)'}`);
+}
+
+// Varre comandos pendentes vencidos e marca SEM_CONFIRMACAO.
+export function iniciarVarreduraExpirados() {
+  setInterval(async () => {
+    const limite = new Date(Date.now() - FOLGA_MS).toISOString();
+    const { data, error } = await db.from('comandos')
+      .update({ status: 'SEM_CONFIRMACAO', motivo: 'sem resposta do FPGA no prazo' })
+      .eq('status', 'PENDENTE')
+      .lt('expira_em', limite)
+      .select('cmd_id');
+    if (error) console.error('[comando] varredura:', error.message);
+    else data?.forEach((c) => console.warn(`[comando] ${c.cmd_id} SEM_CONFIRMACAO`));
+  }, 2000);
+}
