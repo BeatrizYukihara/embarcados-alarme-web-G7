@@ -16,9 +16,9 @@ export async function api(caminho, { method = 'GET', body } = {}) {
   return json;
 }
 
-export function pedirComando({ acao, origem = 'painel', senha }) {
+export function pedirComando({ acao, zona, origem = 'painel', senha }) {
   return api('/api/comandos', {
     method: 'POST',
-    body: { acao, origem, senha, client_req_id: crypto.randomUUID() },
+    body: { acao, zona, origem, senha, client_req_id: crypto.randomUUID() },
   });
 }

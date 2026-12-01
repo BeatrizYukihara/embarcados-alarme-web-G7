@@ -9,7 +9,7 @@ export default function Painel() {
   const agora = useAgora();
   const { linhas: estado, erro } = useTabela('estado_atual', 'zona');
   const { linhas: conexoes } = useTabela('conexao', 'dispositivo');
-  const { linhas: comandos } = useTabela('comandos', 'cmd_id', { ordem: 'emitido_em', limite: 5 });
+  const { linhas: comandos } = useTabela('comandos', 'cmd_id', { ordem: 'emitido_em', limite: 20 });
 
   if (erro) return <p className="erro">Erro ao ler o estado: {erro}</p>;
 
@@ -33,10 +33,13 @@ export default function Painel() {
         <small>Horário no dispositivo: {dataHora(central?.ts_dispositivo)}</small>
       </div>
 
-      <Comando central={central} ultimo={comandos[0]} />
+      <Comando central={central} ultimo={comandos.find((c) => c.zona == null)} />
 
       <div className="grade-zonas">
-        {zonas.map((z) => <ZonaCard key={z.zona} z={z} agora={agora} />)}
+        {zonas.map((z) => (
+          <ZonaCard key={z.zona} z={z} agora={agora} central={central}
+            ultimo={comandos.find((c) => c.zona === z.zona)} />
+        ))}
       </div>
     </>
   );

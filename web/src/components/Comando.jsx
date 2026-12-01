@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { pedirComando } from '../lib/api.js';
 import { dataHora } from '../lib/tempo.js';
 
-const ROTULO = {
+export const ROTULO = {
   PENDENTE: 'Aguardando confirmação do FPGA…',
   CONFIRMADO: 'Confirmado pelo FPGA',
   RECUSADO: 'Recusado pelo FPGA',
