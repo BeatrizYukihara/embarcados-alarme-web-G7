@@ -1,28 +1,21 @@
 import { useState } from 'react';
 import Idade from './Idade.jsx';
-import { ROTULO } from './Comando.jsx';
+import { textoComando } from './Comando.jsx';
 import { pedirComando } from '../lib/api.js';
 import { idadeS, LIMITE_RECENTE_S } from '../lib/tempo.js';
-
-function classe(z) {
-  if (z.al && !z.deg) return 'alarme';
-  if (z.al && z.deg) return 'alarme-deg';
-  if (z.isolada) return 'isolada';
-  if (z.deg) return 'degradada';
-  return 'normal';
-}
+import { interpretarZona, SENSORES } from '../lib/interpretar.js';
 
 export default function ZonaCard({ z, agora, central, ultimo }) {
+  const [aberta, setAberta] = useState(false);
   const [pedindoSenha, setPedindoSenha] = useState(false);
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
+  const info = interpretarZona(z, central);
   const antigo = idadeS(z.atualizado_em, agora) > LIMITE_RECENTE_S;
   const pendente = ultimo?.status === 'PENDENTE';
-  // Tabela da MEF da zona: ISOLADA -> MONITORA só com a central desarmada.
   const podeReintegrar = central?.estado === 'DESARMADA';
-  // Mostra o resultado do último comando da zona por 2 min.
   const mostrarUltimo = ultimo && idadeS(ultimo.emitido_em, agora) < 120;
 
   async function enviar(acao, s) {
@@ -38,44 +31,52 @@ export default function ZonaCard({ z, agora, central, ultimo }) {
   }
 
   return (
-    <div className={`cartao zona ${classe(z)} ${antigo ? 'velho' : ''}`}>
-      <div className="linha">
-        <strong>Zona {z.zona}</strong>
-        <span className="estado">{z.estado}</span>
-      </div>
-      <div className="etiquetas">
-        {z.al && <span className="tag vermelho">AL{z.deg ? ' DEG' : ''}</span>}
-        {z.deg && !z.al && <span className="tag laranja">DEGRADADA</span>}
-        {z.isolada && <span className="tag cinza">ISOLADA</span>}
-        {z.manutencao && <span className="tag amarelo">MANUTENÇÃO</span>}
-        {z.teste && <span className="tag azul">TESTE</span>}
-      </div>
-      <Idade iso={z.atualizado_em} agora={agora} />
+    <li className={`zona tom-${info.tom} ${antigo ? 'velho' : ''}`}>
+      <button className="zona-cab" onClick={() => setAberta(!aberta)} aria-expanded={aberta}>
+        <span className="zona-icone" aria-hidden>{info.icone}</span>
+        <span className="zona-texto">
+          <span className="zona-nome">Zona {z.zona} <span className="fraco">· {SENSORES[z.zona]}</span></span>
+          <strong className="zona-titulo">{info.titulo}</strong>
+          <span className="zona-detalhe">{info.detalhe}</span>
+        </span>
+        <span className="seta" aria-hidden>{aberta ? '▴' : '▾'}</span>
+      </button>
 
-      {!pedindoSenha && !z.isolada && (
-        <button className="pequeno" disabled={pendente || enviando} onClick={() => setPedindoSenha(true)}>Isolar</button>
-      )}
-      {!pedindoSenha && z.isolada && (
-        <button className="pequeno" disabled={pendente || enviando || !podeReintegrar}
-          title={podeReintegrar ? '' : 'Desarme a central para reintegrar'} onClick={() => enviar('REINTEGRAR')}>
-          Reintegrar
-        </button>
-      )}
-      {z.isolada && !podeReintegrar && <small>Desarme a central para reintegrar.</small>}
+      {mostrarUltimo && <p className={`msg cmd-${ultimo.status.toLowerCase()}`}>{textoComando(ultimo)}</p>}
 
-      {pedindoSenha && (
-        <form className="senha" onSubmit={(e) => { e.preventDefault(); enviar('ISOLAR', senha); }}>
-          <input type="password" placeholder="Senha para isolar" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus required />
-          <div className="linha">
-            <button type="button" className="pequeno" onClick={() => { setPedindoSenha(false); setSenha(''); }}>Cancelar</button>
-            <button className="pequeno perigo" disabled={enviando}>Isolar</button>
-          </div>
-        </form>
+      {aberta && (
+        <div className="zona-corpo">
+          <dl className="tecnico">
+            <dt>Estado da MEF</dt><dd>{z.estado}</dd>
+            <dt>AL / DEG</dt><dd>{z.al ? 1 : 0} / {z.deg ? 1 : 0}</dd>
+            <dt>Teste</dt><dd>{z.teste ? 'sim' : 'não'}</dd>
+          </dl>
+          <Idade iso={z.atualizado_em} agora={agora} />
+
+          {!pedindoSenha && !z.isolada && (
+            <button className="botao secundario" disabled={pendente || enviando} onClick={() => setPedindoSenha(true)}>Isolar esta zona</button>
+          )}
+          {!pedindoSenha && z.isolada && (
+            <>
+              <button className="botao secundario" disabled={pendente || enviando || !podeReintegrar} onClick={() => enviar('REINTEGRAR')}>
+                Reintegrar esta zona
+              </button>
+              {!podeReintegrar && <small className="fraco">Para reintegrar, desarme a central primeiro.</small>}
+            </>
+          )}
+          {pedindoSenha && (
+            <form className="senha" onSubmit={(e) => { e.preventDefault(); enviar('ISOLAR', senha); }}>
+              <label>Isolar tira a zona da proteção. Digite sua senha:</label>
+              <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus required />
+              <div className="linha">
+                <button type="button" className="botao secundario" onClick={() => { setPedindoSenha(false); setSenha(''); }}>Cancelar</button>
+                <button className="botao desarmar" disabled={enviando}>Isolar</button>
+              </div>
+            </form>
+          )}
+          {erro && <p className="msg erro">{erro}</p>}
+        </div>
       )}
-      {erro && <small className="erro">{erro}</small>}
-      {mostrarUltimo && (
-        <small className={`status-cmd ${ultimo.status.toLowerCase()}`}>{ultimo.acao}: {ROTULO[ultimo.status]}</small>
-      )}
-    </div>
+    </li>
   );
 }

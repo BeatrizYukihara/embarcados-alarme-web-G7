@@ -1,18 +1,22 @@
-import Idade from './Idade.jsx';
-import { idadeS } from '../lib/tempo.js';
+import { idadeS, textoIdade } from '../lib/tempo.js';
 
+// Faixa discreta quando está tudo bem; aviso grande quando a rede caiu.
 export default function Conexao({ c, agora }) {
-  if (!c) return <div className="cartao conexao offline">Conexão: sem dados</div>;
-  // Mesmo "online" no banco, se o último sinal é velho tratamos como indisponível.
-  const semSinal = c.status !== 'online' || idadeS(c.ultimo_sinal, agora) > 90;
-  return (
-    <div className={`cartao conexao ${semSinal ? 'offline' : 'online'}`}>
-      <div className="linha">
-        <strong>{semSinal ? '● Rede indisponível' : '● Central conectada'}</strong>
-        {c.rssi != null && !semSinal && <span>{c.rssi} dBm</span>}
+  const idade = idadeS(c?.ultimo_sinal, agora);
+  const semSinal = !c || c.status !== 'online' || idade > 90;
+  if (semSinal) {
+    return (
+      <div className="aviso perigo">
+        <strong>Sem contato com a central</strong>
+        <span>Último sinal {textoIdade(idade)}. Os dados abaixo podem estar desatualizados. O alarme local continua funcionando.</span>
       </div>
-      <small>Último sinal: <Idade iso={c.ultimo_sinal} agora={agora} />{c.fila ? ` · fila local: ${c.fila}` : ''}</small>
-      {semSinal && <small>O alarme local continua funcionando no FPGA.</small>}
+    );
+  }
+  return (
+    <div className="faixa-conexao">
+      <span className="ponto ok" /> Central online · sinal {textoIdade(idade)}
+      {c.rssi != null && <span className="fraco"> · Wi-Fi {c.rssi} dBm</span>}
+      {c.fila ? <span className="fraco"> · {c.fila} evento(s) na fila</span> : null}
     </div>
   );
 }
