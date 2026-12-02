@@ -26,8 +26,10 @@ export async function criarComando({ acao, zona, origem, userId, clientReqId }) 
   if (!ALVO[acao]) throw new ErroComando(400, 'acao deve ser ARMAR, DESARMAR, ISOLAR ou REINTEGRAR');
   // Regra do professor: desarme remoto só por voz. O desarme normal é o botão/alavanca
   // físico na casa, ligado direto no FPGA (não passa pela nuvem).
-  if (acao === 'DESARMAR' && origem !== 'voz') {
-    throw new ErroComando(403, 'desarme pelo app só por voz; use o botão na casa ou o assistente por voz');
+  // Desarme por voz ainda é rascunho: só liga com DESARME_POR_VOZ=true no .env.
+  if (acao === 'DESARMAR') {
+    if (process.env.DESARME_POR_VOZ !== 'true') throw new ErroComando(403, 'desarme só pelo botão na casa');
+    if (origem !== 'voz') throw new ErroComando(403, 'desarme pelo app só por voz; use o botão na casa');
   }
   const deZona = DE_ZONA.has(acao);
   if (deZona && !(Number.isInteger(zona) && zona >= 1 && zona <= 4)) throw new ErroComando(400, 'zona deve ser 1..4');

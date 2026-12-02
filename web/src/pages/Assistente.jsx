@@ -60,7 +60,7 @@ export default function Assistente() {
   return (
     <div className="assistente">
       <ul className="chat">
-        {!msgs.length && <li className="dica">Ex.: "Qual zona mais entrou em modo degradado esta semana?" ou "arme a central". Para desarmar, use o microfone 🎤.</li>}
+        {!msgs.length && <li className="dica">Ex.: "Qual zona mais entrou em modo degradado esta semana?" ou "arme a central". Para desarmar, use o botão na casa.</li>}
         {msgs.map((m, i) => (
           <li key={i} className={m.de}>{m.texto}{m.extra && <small>{m.extra}</small>}</li>
         ))}

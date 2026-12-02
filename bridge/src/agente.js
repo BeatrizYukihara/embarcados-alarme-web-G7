@@ -73,6 +73,9 @@ function periodo(a) {
 }
 
 async function executarFerramenta(nome, args, ctx) {
+  if (nome === 'propor_comando' && args.acao === 'DESARMAR' && process.env.DESARME_POR_VOZ !== 'true') {
+    return { erro: 'Desarme só pelo botão físico na casa. Oriente o usuário a usá-lo.' };
+  }
   if (nome === 'propor_comando' && args.acao === 'DESARMAR' && ctx.origem !== 'voz') {
     return { erro: 'Desarme só por voz ou pelo botão físico na casa. Peça ao usuário para falar o pedido no microfone.' };
   }

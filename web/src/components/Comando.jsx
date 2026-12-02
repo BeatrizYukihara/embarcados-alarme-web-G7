@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { pedirComando } from '../lib/api.js';
 import { dataHora } from '../lib/tempo.js';
 
+// Desarme por voz é rascunho: só aparece com VITE_DESARME_VOZ=true.
+const VOZ = import.meta.env.VITE_DESARME_VOZ === 'true';
+
 export const ROTULO = {
   PENDENTE: 'aguardando a central confirmar…',
   CONFIRMADO: 'confirmado pela central',
@@ -38,8 +41,8 @@ export default function Comando({ central, ultimo, irPara }) {
       {armada && (
         <div className="como-desarmar">
           <strong>Para desarmar</strong>
-          <span>Use o botão na casa, ou peça por voz no Assistente (com senha).</span>
-          {irPara && <button className="botao secundario" onClick={() => irPara('assistente')}>🎤 Desarmar por voz</button>}
+          <span>Use o botão na casa.{VOZ ? ' Também dá para pedir por voz no Assistente (com senha).' : ''}</span>
+          {VOZ && irPara && <button className="botao secundario" onClick={() => irPara('assistente')}>🎤 Desarmar por voz</button>}
         </div>
       )}
       {erro && <p className="msg erro">{erro}</p>}
