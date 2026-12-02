@@ -19,7 +19,7 @@ export default function Assistente() {
     setMsgs((m) => [...m, { de: 'eu', texto: pergunta }]);
     setTexto(''); setOcupado(true); setProposta(null);
     try {
-      const r = await api('/api/agente', { method: 'POST', body: { mensagem: pergunta } });
+      const r = await api('/api/agente', { method: 'POST', body: { mensagem: pergunta, origem } });
       setMsgs((m) => [...m, { de: 'agente', texto: r.resposta, extra: r.ferramentas?.length ? `consultou: ${r.ferramentas.join(', ')}` : '' }]);
       if (r.proposta) setProposta(r.proposta);
     } catch (e) {
@@ -60,7 +60,7 @@ export default function Assistente() {
   return (
     <div className="assistente">
       <ul className="chat">
-        {!msgs.length && <li className="dica">Ex.: "Qual zona mais entrou em modo degradado esta semana?" ou "arme a central".</li>}
+        {!msgs.length && <li className="dica">Ex.: "Qual zona mais entrou em modo degradado esta semana?" ou "arme a central". Para desarmar, use o microfone 🎤.</li>}
         {msgs.map((m, i) => (
           <li key={i} className={m.de}>{m.texto}{m.extra && <small>{m.extra}</small>}</li>
         ))}

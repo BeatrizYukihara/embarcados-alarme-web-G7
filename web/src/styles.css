@@ -150,3 +150,6 @@ button.link { color: var(--fraco); padding: 6px; }
   .zonas { display: grid; grid-template-columns: 1fr 1fr; }
   .entrada { max-width: 720px; margin: 0 auto; }
 }
+
+.como-desarmar { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--neutro-bg); display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.como-desarmar span { color: var(--fraco); }

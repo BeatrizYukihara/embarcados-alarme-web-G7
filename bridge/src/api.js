@@ -73,7 +73,7 @@ export function criarApi() {
     const pergunta = String(req.body?.mensagem ?? '').slice(0, 1000);
     if (!pergunta) return res.status(400).json({ erro: 'mensagem vazia' });
     try {
-      res.json(await responder(pergunta));
+      res.json(await responder(pergunta, req.body?.origem === 'voz' ? 'voz' : 'texto'));
     } catch (e) {
       console.error('[agente]', e.message);
       res.status(502).json({ erro: `agente indisponível: ${e.message}` });

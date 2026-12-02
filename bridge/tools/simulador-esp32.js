@@ -9,6 +9,7 @@
 //   falha <z>   F=1 na zona       | ok <z>    falha reconhecida
 //   iso <z>     isola zona        | reint <z> reintegra
 //   teste <z>   liga/desliga modo TESTE na zona
+//   botao       desarme pelo botão físico da casa
 //   recusar     próximo comando será recusado pelo "FPGA"
 //   mudo        para de responder comandos (testa SEM_CONFIRMACAO)
 //   dup         reenvia o último evento (testa deduplicação)
@@ -132,6 +133,10 @@ rl.on('line', (linha) => {
     case 'iso': z.isolada = true; z.deg = true; z.estado = 'ISOLADA'; evento(+arg, 'ISOLADA', { degradado: true, motivo: 'EN=0' }); break;
     case 'reint': z.isolada = false; z.deg = false; z.estado = 'MONITORA'; evento(+arg, 'REINTEGRADA', { motivo: 'EN=1' }); break;
     case 'teste': z.teste = !z.teste; evento(+arg, z.teste ? 'TESTE_INICIO' : 'TESTE_FIM', { motivo: 'modo TESTE' }); break;
+    case 'botao': // botão/alavanca física na casa: desarme local, sem nuvem
+      s.central.estado = 'DESARMADA'; s.central.display = 'd'; s.central.sirene = false;
+      s.zonas.forEach((x) => { x.al = false; x.deg = x.isolada; x.inc = null; x.estado = x.isolada ? 'ISOLADA' : 'MONITORA'; });
+      evento(0, 'DESARMADA', { motivo: 'botão local na casa' }); break;
     case 'recusar': s.recusarProximo = true; console.log('próximo comando será recusado'); break;
     case 'mudo': s.mudo = !s.mudo; console.log('mudo =', s.mudo); break;
     case 'dup': if (s.ultimo) { pub(T.evento, s.ultimo); console.log('>> reenvio', s.ultimo.event_id); } break;
