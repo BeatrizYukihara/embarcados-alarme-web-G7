@@ -32,7 +32,7 @@ if (env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && env.WHATSAPP_PARA) {
         template: {
           name: env.WHATSAPP_TEMPLATE,
           language: { code: env.WHATSAPP_IDIOMA || 'pt_BR' },
-          components: [{
+          components: env.WHATSAPP_TEMPLATE === 'hello_world' ? undefined : [{
             type: 'body',
             parameters: [
               { type: 'text', text: zonas.join(', ') || '?' },
