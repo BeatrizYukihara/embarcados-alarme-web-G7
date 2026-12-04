@@ -1,4 +1,4 @@
-// Alertas em mais de um canal. Cada canal é opcional: só envia se estiver configurado no .env.
+// Alertas do disparo. Cada canal é opcional: só envia se estiver configurado no .env.
 import nodemailer from 'nodemailer';
 import { db } from './db.js';
 import { montarTextoAlerta } from './validacao.js';
@@ -21,30 +21,38 @@ if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.ALERTA_EMAIL_PARA) {
   });
 }
 
-if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
-  canais.push({
-    nome: 'telegram',
-    enviar: async ({ texto }) => {
-      const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: texto }),
-      });
-      if (!r.ok) throw new Error(`Telegram HTTP ${r.status}`);
-    },
-  });
-}
-
-if (env.CALLMEBOT_PHONE && env.CALLMEBOT_APIKEY) {
+// WhatsApp Cloud API (Meta). Mensagem iniciada pelo sistema precisa de template aprovado;
+// sem template manda texto, que só chega se o número falou com o bot nas últimas 24 h.
+if (env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && env.WHATSAPP_PARA) {
+  const destinos = env.WHATSAPP_PARA.split(',').map((n) => n.trim()).filter(Boolean);
+  const url = `https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_ID}/messages`;
+  const corpo = (para, { texto, zonas }) => (env.WHATSAPP_TEMPLATE
+    ? {
+        messaging_product: 'whatsapp', to: para, type: 'template',
+        template: {
+          name: env.WHATSAPP_TEMPLATE,
+          language: { code: env.WHATSAPP_IDIOMA || 'pt_BR' },
+          components: [{
+            type: 'body',
+            parameters: [
+              { type: 'text', text: zonas.join(', ') || '?' },
+              { type: 'text', text: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) },
+            ],
+          }],
+        },
+      }
+    : { messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto } });
   canais.push({
     nome: 'whatsapp',
-    enviar: async ({ texto }) => {
-      const url = new URL('https://api.callmebot.com/whatsapp.php');
-      url.searchParams.set('phone', env.CALLMEBOT_PHONE);
-      url.searchParams.set('apikey', env.CALLMEBOT_APIKEY);
-      url.searchParams.set('text', texto);
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`CallMeBot HTTP ${r.status}`);
+    enviar: async (msg) => {
+      for (const para of destinos) {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${env.WHATSAPP_TOKEN}`, 'content-type': 'application/json' },
+          body: JSON.stringify(corpo(para, msg)),
+        });
+        if (!r.ok) throw new Error(`WhatsApp HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+      }
     },
   });
 }

@@ -153,7 +153,7 @@ create index if not exists comandos_emitido_idx on public.comandos (emitido_em d
 create table if not exists public.alertas (
   id           bigint generated always as identity primary key,
   event_id     text references public.eventos(event_id),
-  canal        text not null,               -- email / telegram / whatsapp
+  canal        text not null,               -- email / whatsapp
   zonas        smallint[] not null,
   ok           boolean not null,
   erro         text,
