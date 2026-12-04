@@ -15,7 +15,7 @@ firmware/
 ├── include/
 │   ├── config.h            pinos, políticas, tempos
 │   ├── secrets.example.h   modelo de credenciais (copiar para secrets.h, que não vai pro git)
-│   └── ca_cert.h           CA raiz do broker (ISRG Root X1/X2, pública)
+│   └── ca_cert.h           CA raiz do broker (DigiCert Global Root G2, pública)
 ├── lib/nucleo/             lógica sem Arduino, testada no PC
 │   ├── quadro.*            formato do quadro FPGA -> ESP
 │   ├── eventos.*           quadro anterior x novo -> eventos do contrato
@@ -34,7 +34,7 @@ firmware/
 ## Como compilar
 
 1. Instale o PlatformIO (extensão do VS Code ou `pip install platformio`).
-2. `cp include/secrets.example.h include/secrets.h` e preencha Wi-Fi e o usuário **do dispositivo** no HiveMQ (`esp32-g7`).
+2. `cp include/secrets.example.h include/secrets.h` e preencha Wi-Fi e o usuário **do dispositivo** no EMQX (`esp32-g7`).
 3. `pio run -t upload` e depois `pio device monitor`.
 
 Testes da lógica no PC (não precisa de ESP32): `make -C test/host`.
@@ -126,7 +126,7 @@ REQ e responde `RECUSADO` (motivo "FPGA nao confirmou").
 
 | Requisito | Como o firmware atende |
 |---|---|
-| TLS com validação | esp-mqtt sobre TLS na porta 8883 com `cert_pem` = ISRG Root X1/X2. Nada de modo inseguro. |
+| TLS com validação | esp-mqtt sobre TLS na porta 8883 com `cert_pem` = DigiCert Global Root G2 (CA do EMQX Serverless). Nada de modo inseguro. |
 | Autenticação separada | usuário próprio do dispositivo (`esp32-g7`), diferente do da ponte. Credenciais só em `secrets.h` (fora do git). |
 | QoS 1 | evento, estado, conexão e resposta publicados com QoS 1; assinatura de `comando` com QoS 1. |
 | `event_id` | `c1-` + `seq` com 6 dígitos. O `seq` é guardado na NVS em blocos de 50: depois de um reset pode pular números, mas nunca repete. |
