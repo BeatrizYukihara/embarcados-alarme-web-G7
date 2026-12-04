@@ -27,7 +27,7 @@ firmware/
 │   ├── rede.cpp            Wi-Fi, NTP, MQTT/TLS, fila
 │   ├── comandos_tarefa.cpp tratamento de comandos
 │   └── persistencia.cpp    seq/incidente em NVS, motivo do reset
-├── fpga/                   VHDL do lado da Basys 3, testbench, XDC e Tcl do BD
+├── fpga/                   VHDL, testbench e XDC da Basys 3
 └── test/host/              testes do núcleo (g++)
 ```
 
@@ -42,11 +42,7 @@ Testes da lógica no PC (não precisa de ESP32): `make -C test/host`.
 ## Ligação ESP32 ↔ Basys 3
 
 Os dois lados são 3,3 V, então a ligação é direta (um resistor de 220 Ω em série em cada fio
-é opcional e protege contra curto). **GND comum obrigatório.** Um conector por sentido facilita
-identificar os cabos na maquete.
-
-Os sensores do Projeto_SE ocupam JC1, JC7, JXADC1, JXADC7 e JB1, então a ESP usa o resto de
-JC e JXADC e completa no Pmod JA (sensores em JA4 e JA10 ficam onde estão).
+é opcional e protege contra curto). **GND comum obrigatório.**
 
 | Sinal | Sentido | Basys 3 | ESP32 | Função |
 |---|---|---|---|---|
@@ -67,16 +63,6 @@ JC e JXADC e completa no Pmod JA (sensores em JA4 e JA10 ficam onde estão).
 | ISO_SENTIDO | ESP → FPGA | JXADC9 (M1) | GPIO16 | 1 isolar / 0 reintegrar |
 | HEARTBEAT | ESP → FPGA | JXADC10 (N1) | GPIO4 | alterna a cada 250 ms |
 | ESP_RESET | FPGA → EN | JA8 (K2) | EN | via transistor NPN |
-
-Escolhas que dá para defender:
-- Entradas da ESP nos GPIO 34–39 (só entrada) e 32/33/25/26. REQ fica no 34 porque 36/39
-  têm uma errata de interrupção falsa com Wi-Fi ligado; neles só lemos nível.
-- Saídas da ESP fogem dos pinos de *strapping* (0, 2, 5, 12, 15) e do GPIO14, que solta PWM no
-  boot. Assim nenhum pedido falso sai durante o reset.
-- No FPGA, as entradas vindas da ESP têm **PULLDOWN** no XDC e passam por sincronizador de 2 FFs.
-  Com a ESP em reset, os pinos flutuam e precisam valer 0.
-- Reset: `JA8 → 1 kΩ → base do NPN`, emissor no GND, coletor no EN da ESP, e 10 kΩ da base ao GND.
-  O FPGA nunca liga 3,3 V direto no EN, só puxa para o GND.
 
 ## Protocolo GPIO
 
@@ -112,18 +98,9 @@ foi feito pelo botão físico da casa.
 O estado efetivo vem no quadro seguinte e vai na `resposta`. Sem CMD_ACK em 2 s, a ESP baixa o
 REQ e responde `RECUSADO` (motivo "FPGA nao confirmou").
 
-### Lado VHDL (implementado em `fpga/`, ver `fpga/README.md`)
+### Lado do FPGA
 
-- Transmissor de quadros: uma MEF que monta os 10 nibbles e faz o handshake, com timeout de
-  alguns ms esperando ACK (se a ESP sumir, aborta e recomeça).
-- Receptor de pedidos: aceita ARM_REQ/DISARM_REQ/ISO_REQ só na **borda de subida** (sincronizada),
-  responde com CMD_RES/CMD_ACK e espera o REQ baixar. Pedido que já estava em 1 no reset do FPGA
-  é ignorado até voltar a 0.
-- `EN_Z = SW_Z AND NOT ISO_REMOTO_Z`: a chave da Basys sempre isola, mesmo sem rede.
-  Isolar e reintegrar pelo app só com a central desarmada (a nuvem não enfraquece o alarme armado).
-- Supervisão da ESP: sem borda no HEARTBEAT por 2 s, pulsa `ESP_RESET` por 100 ms, espera 5 s
-  de boot e tenta de novo, **no máximo 3 vezes**. Depois disso para e acende um LED de "ESP
-  indisponível". Nada disso mexe no estado da central.
+VHDL em `fpga/src`, testbench em `fpga/sim` e pinos em `fpga/esp32_interface.xdc`.
 
 ## MQTT
 

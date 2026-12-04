@@ -1,8 +1,4 @@
--- Testbench da interface FPGA <-> ESP32.
--- Modela a ESP32 como o firmware faz (fpga_if.cpp): lê quadros com handshake de 4 fases,
--- confere o checksum, manda pedidos e gera heartbeat. Clock reduzido (100 kHz) para a
--- simulação ficar rápida; os tempos em ms são os reais.
---   ghdl -a ../src/*.vhd tb_esp32_interface.vhd && ghdl -r tb_esp32_interface --stop-time=40sec
+-- testbench da interface com a ESP32 (clock de 100 kHz para simular mais rapido)
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -63,7 +59,7 @@ begin
       ESP_CMD_ACK => cmd_ack, ESP_CMD_RES => cmd_res,
       ESP_MODO_DEGRADADO => modo_deg, ESP_RESET => esp_reset);
 
-  -- ===== ESP: heartbeat a cada 250 ms (só se a "tarefa" está rodando e fora de reset) =====
+  --  ESP: heartbeat a cada 250 ms (só se a "tarefa" está rodando e fora de reset)
   p_hb : process
   begin
     wait for 250 ms;
@@ -71,7 +67,7 @@ begin
     if fim then wait; end if;
   end process;
 
-  -- ===== ESP: leitor de quadros (igual a lerQuadro do firmware) =====
+  --  ESP: leitor de quadros (igual a lerQuadro do firmware)
   p_leitor : process
     variable n : nib_arr;
     variable x : std_logic_vector(3 downto 0);
@@ -116,7 +112,7 @@ begin
     end loop;
   end process;
 
-  -- ===== contadores de pulsos =====
+  --  contadores de pulsos
   p_cont : process (clk)
   begin
     if rising_edge(clk) then
@@ -135,7 +131,7 @@ begin
     largura_reset <= now - t0;
   end process;
 
-  -- ===== roteiro =====
+  --  roteiro
   p_main : process
     -- pedido como pedirAoFpga(): sobe REQ, espera CMD_ACK até 2 s, lê CMD_RES, baixa REQ
     procedure pedir(tipo : in integer; zona : in integer; isolar : in std_logic;

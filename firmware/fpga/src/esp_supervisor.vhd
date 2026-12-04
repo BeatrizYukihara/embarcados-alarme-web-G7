@@ -1,13 +1,4 @@
--- Supervisão da ESP32 pelo heartbeat, com reset pelo pino EN (via NPN).
---
---   S_BOOT     : espera BOOT_MS a ESP iniciar (heartbeat ainda não vale)
---   S_MONITORA : cada borda do HEARTBEAT zera o contador; sem borda por HB_TIMEOUT_MS
---                -> reseta a ESP (se ainda há tentativas) ou vai para S_FALHA
---   S_RESET    : ESP_RESET = 1 por PULSO_MS (segura o EN em 0), conta a tentativa
---   S_FALHA    : desistiu depois de MAX_TENT resets seguidos; ESP_INDISPONIVEL = 1.
---                Se o heartbeat voltar sozinho (alguém resetou a ESP na mão), volta a monitorar.
--- As tentativas zeram depois de ESTAVEL_MS de heartbeat bom.
--- Nada aqui mexe na central: a ESP só é "ponte", a central continua decidindo.
+-- supervisao do heartbeat da ESP32 e reset pelo EN (max. 3 tentativas)
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -24,9 +15,9 @@ entity esp_supervisor is
     clk              : in  std_logic;
     rst              : in  std_logic;
     tick_ms          : in  std_logic;
-    heartbeat        : in  std_logic;   -- já sincronizado
-    esp_reset        : out std_logic;   -- 1 = segura a ESP em reset
-    esp_viva         : out std_logic;   -- heartbeat ok: pedidos podem ser aceitos
+    heartbeat        : in  std_logic;
+    esp_reset        : out std_logic;
+    esp_viva         : out std_logic;
     esp_indisponivel : out std_logic;
     tentativas       : out std_logic_vector(1 downto 0)
   );
@@ -41,7 +32,7 @@ architecture rtl of esp_supervisor is
   signal hb_ant, visto : std_logic := '0';
   signal borda   : std_logic;
 begin
-  borda <= heartbeat xor hb_ant;       -- qualquer borda (o heartbeat alterna)
+  borda <= heartbeat xor hb_ant;
 
   esp_reset        <= '1' when est = S_RESET else '0';
   esp_viva         <= '1' when est = S_MONITORA and visto = '1' else '0';
@@ -86,7 +77,6 @@ begin
                 est <= S_FALHA;
               end if;
             end if;
-            -- heartbeat bom por ESTAVEL_MS: recuperou de verdade, zera tentativas
             if visto = '1' and tick_ms = '1' then
               if estavel >= ESTAVEL_MS then
                 tent <= (others => '0');

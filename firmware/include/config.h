@@ -3,8 +3,7 @@
 
 // ===================== Pinos ESP32 <-> Basys 3 =====================
 // Tudo em 3,3 V dos dois lados: ligação direta (resistor de 220 R em série é opcional) e GND comum.
-// Sensores ocupam JC1, JC7, JXADC1, JXADC7 e JB1, então a ESP usa o resto de JC e JXADC + Pmod JA.
-// JA8 = reset da ESP (via NPN).
+// JC/JA = FPGA -> ESP, JXADC/JA = ESP -> FPGA, JA8 = reset da ESP
 // Detalhes e XDC em fpga/esp32_interface.xdc e no README.
 
 // FPGA -> ESP (entradas da ESP)

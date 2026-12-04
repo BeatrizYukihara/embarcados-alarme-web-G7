@@ -1,5 +1,4 @@
--- Sincronizador de 2 flip-flops para sinais assíncronos vindos da ESP32.
--- Evita metaestabilidade: nenhuma MEF lê o pino direto, só a saída do 2º FF.
+-- sincronizador de 2 FFs para as entradas da ESP32
 library ieee;
 use ieee.std_logic_1164.all;
 

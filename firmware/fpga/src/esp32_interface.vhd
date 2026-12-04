@@ -1,14 +1,4 @@
--- Interface GPIO Basys 3 <-> ESP32 (G7). Bloco único para o Block Design (module reference).
---
--- Junta: sincronizadores das entradas da ESP, base de tempo de 1 ms, transmissor de quadros,
--- receptor de pedidos e supervisor de heartbeat. Tudo num clock só (clk), sem clock gerado
--- por lógica: os tempos saem de um tick_ms (clock enable).
---
--- Protocolo: ver firmware/README.md ("Protocolo GPIO") e firmware/lib/nucleo/quadro.h.
--- Codificações que a MEF central precisa respeitar:
---   CENTRAL_EST : 0 DESARMADA, 1 ARMANDO, 2 ARMADA, 3 ATRASO, 4 DISPARO
---   ZONAn_EST   : ESTADO(2:0) da MEF_ZONA (0 ISOLADA ... 5 AL_DEG)
---   ORIGEM      : 0 ?, 1 comando da ESP, 2 botão local, 3 chave da placa, 4 temporização
+-- interface Basys 3 <-> ESP32 (topo para o block design)
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -17,41 +7,41 @@ entity esp32_interface is
   generic (
     CLK_HZ         : positive := 100000000;
     DESARME_REMOTO : boolean  := false;
-    PERIODO_MS     : positive := 500;    -- quadro pelo menos a cada 0,5 s
+    PERIODO_MS     : positive := 500;
     HB_TIMEOUT_MS  : positive := 2000;
     BOOT_MS        : positive := 5000;
     PULSO_RESET_MS : positive := 100
   );
   port (
     clk               : in  std_logic;
-    rst               : in  std_logic;   -- ativo em 1 (ex.: BTNC)
+    rst               : in  std_logic;
 
-    -- ===== estado do alarme (vem da central e das zonas) =====
+    -- estado do alarme (vem da central e das zonas)
     CENTRAL_EST       : in  std_logic_vector(2 downto 0);
     SIRENE            : in  std_logic;
     ZONA1_EST         : in  std_logic_vector(2 downto 0);
     ZONA2_EST         : in  std_logic_vector(2 downto 0);
     ZONA3_EST         : in  std_logic_vector(2 downto 0);
     ZONA4_EST         : in  std_logic_vector(2 downto 0);
-    TESTE_Z           : in  std_logic_vector(3 downto 0);   -- bit0 = zona 1
+    TESTE_Z           : in  std_logic_vector(3 downto 0);
     F_Z               : in  std_logic_vector(3 downto 0);
     DEG_Z             : in  std_logic_vector(3 downto 0);
     ORIGEM            : in  std_logic_vector(2 downto 0);
-    ATRASO_S          : in  std_logic_vector(6 downto 0);   -- 0..120
+    ATRASO_S          : in  std_logic_vector(6 downto 0);
 
-    -- ===== chaves de habilitação das zonas =====
+    -- chaves de habilitação das zonas
     SW_EN             : in  std_logic_vector(3 downto 0);
-    EN_Z              : out std_logic_vector(3 downto 0);   -- = SW_EN and not ISO_REMOTO
+    EN_Z              : out std_logic_vector(3 downto 0);
 
-    -- ===== para a central =====
-    PED_ARMAR         : out std_logic;   -- pulso: arme pedido pelo app e aceito
-    PED_DESARMAR      : out std_logic;   -- pulso: só se DESARME_REMOTO = true
+    -- para a central
+    PED_ARMAR         : out std_logic;
+    PED_DESARMAR      : out std_logic;
     ISO_REMOTO        : out std_logic_vector(3 downto 0);
     ESP_VIVA          : out std_logic;
-    ESP_INDISPONIVEL  : out std_logic;   -- desistiu depois de 3 resets (LED)
-    QUADRO_OK         : out std_logic;   -- pulso por quadro entregue (ILA / LED)
+    ESP_INDISPONIVEL  : out std_logic;
+    QUADRO_OK         : out std_logic;
 
-    -- ===== pinos da ESP32 =====
+    -- pinos da ESP32
     ESP_DADOS         : out std_logic_vector(3 downto 0);
     ESP_REQ           : out std_logic;
     ESP_ACK           : in  std_logic;
@@ -92,13 +82,13 @@ architecture rtl of esp32_interface is
   signal n0, n5, n6, n7, n8 : std_logic_vector(3 downto 0);
   signal atraso_ok : std_logic_vector(7 downto 0);
 begin
-  -- reset sincronizado (botão é assíncrono)
+  -- reset sincronizado
   u_rst : entity work.sinc_2ff
     generic map (N => 1, VAL_RESET => '1')
     port map (clk => clk, rst => '0', d(0) => rst, q => rst_s);
   rst_i <= rst_s(0);
 
-  -- base de tempo: 1 pulso de 1 ciclo por ms (clock enable, não é clock)
+  -- base de tempo: 1 pulso de 1 ciclo por ms
   process (clk)
   begin
     if rising_edge(clk) then
@@ -123,7 +113,7 @@ begin
   s_zona <= esp_s(5 downto 4);
   s_sent <= esp_s(6);
 
-  -- monta o quadro (n0 nos bits 3..0); atraso saturado em 120 (a ESP recusa > 120)
+  -- monta o quadro (n0 nos bits 3..0)
   atraso_ok <= std_logic_vector(to_unsigned(120, 8)) when unsigned(ATRASO_S) > 120
                else '0' & ATRASO_S;
   n0 <= SIRENE & CENTRAL_EST;
@@ -169,8 +159,7 @@ begin
   EN_Z       <= SW_EN and not iso_r;
   ESP_VIVA   <= viva;
 
-  -- MODO_DEGRADADO: alguma zona degradada ou isolada (vale mesmo se a MEF_ZONA deixar
-  -- de pôr DEG = 1 em ISOLADA)
+  -- MODO_DEGRADADO: zona degradada ou isolada
   process (clk)
   begin
     if rising_edge(clk) then
