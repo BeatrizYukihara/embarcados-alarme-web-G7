@@ -1,0 +1,5 @@
+*.cf
+*.o
+*.ghw
+*.vcd
+tb_esp32_interface
