@@ -1,7 +1,7 @@
 // Tarefa que trata os comandos vindos da nuvem, um de cada vez.
 // Ordem (contrato MQTT): cmd_id repetido -> resposta guardada; sem relógio -> RECUSADO;
 // vencido -> EXPIRADO; política (desarme/isolamento remoto); FPGA mudo -> RECUSADO;
-// senão aciona o FPGA e responde com o que ele disse (CMD_ACK + CMD_RES) e o estado efetivo.
+// senão aciona o FPGA e responde com o que ele disse (resposta da UART) e o estado efetivo.
 #include <ArduinoJson.h>
 #include <esp_task_wdt.h>
 #include "app.h"
@@ -100,7 +100,7 @@ void tarefaComandos(void*) {
     const RespostaFpga rf = pedirAoFpga(c.acao, c.zona);
     esp_task_wdt_reset();
     if (!rf.ack) {
-      responder(c.cmd_id, nucleo::R_RECUSADO, "FPGA nao confirmou (sem CMD_ACK)");
+      responder(c.cmd_id, nucleo::R_RECUSADO, "FPGA nao respondeu pela UART");
       continue;
     }
 
@@ -116,7 +116,9 @@ void tarefaComandos(void*) {
       if (novo || millis() - t0 >= CMD_ESTADO_TIMEOUT_MS) break;
       vTaskDelay(pdMS_TO_TICKS(10));
     }
-    responder(c.cmd_id, rf.aceito ? nucleo::R_CONFIRMADO : nucleo::R_RECUSADO,
-              rf.aceito ? "CMD_ACK recebido" : "FPGA recusou (CMD_RES=0)");
+    char mot[64];
+    if (rf.aceito) snprintf(mot, sizeof mot, "confirmado pelo FPGA");
+    else snprintf(mot, sizeof mot, "FPGA recusou: %s", motivoFpga(rf.motivo));
+    responder(c.cmd_id, rf.aceito ? nucleo::R_CONFIRMADO : nucleo::R_RECUSADO, mot);
   }
 }

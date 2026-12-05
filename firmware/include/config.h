@@ -2,30 +2,14 @@
 #pragma once
 
 // ===================== Pinos ESP32 <-> Basys 3 =====================
-// Tudo em 3,3 V dos dois lados: ligação direta (resistor de 220 R em série é opcional) e GND comum.
-// JC/JA = FPGA -> ESP, JXADC/JA = ESP -> FPGA, JA8 = reset da ESP
-// Detalhes e XDC em fpga/esp32_interface.xdc e no README.
-
-// FPGA -> ESP (entradas da ESP)
-#define PIN_DADOS0        36   // JA1  (J1)   só entrada, sem pull interno: o FPGA sempre dirige
-#define PIN_DADOS1        39   // JC2  (M18)
-#define PIN_DADOS2        32   // JC3  (N17)
-#define PIN_DADOS3        33   // JC4  (P18)
-#define PIN_REQ           34   // JA2  (L2)   interrupção na subida (GPIO36/39 evitados por errata)
-#define PIN_CMD_ACK       35   // JC8  (M19)
-#define PIN_CMD_RES       25   // JC9  (P17)  1 = aceito, 0 = recusado (válido com CMD_ACK = 1)
-#define PIN_MODO_DEG      26   // JC10 (R18)  1 = alguma zona degradada ou isolada
-
-// ESP -> FPGA (saídas da ESP). O FPGA põe PULLDOWN nestes pinos: durante o reset da ESP
-// eles ficam flutuando e precisam ser lidos como 0 (nenhum pedido).
-#define PIN_ACK           23   // JA3     (J2)
-#define PIN_ARM_REQ       22   // JXADC2  (L3)
-#define PIN_DISARM_REQ    21   // JXADC3  (M2)  ligado, mas o firmware não usa (desarme é local)
-#define PIN_ISO_REQ       19   // JXADC4  (N2)
-#define PIN_ISO_ZONA0     18   // JA7     (H1)  zona - 1, bit 0
-#define PIN_ISO_ZONA1     17   // JXADC8  (M3)  zona - 1, bit 1
-#define PIN_ISO_SENTIDO   16   // JXADC9  (M1)  1 = isolar, 0 = reintegrar
-#define PIN_HEARTBEAT      4   // JXADC10 (N1)  alterna a cada HEARTBEAT_MS
+// Tudo em 3,3 V dos dois lados: ligação direta e GND comum (resistor de 330 R em série é opcional).
+// UART no Serial2. Heartbeat e MODO_DEGRADADO ficam em pinos próprios.
+#define FPGA_BAUD         115200
+#define PIN_UART_RX       16   // RX2 <- JXADC9 (M1)  UART_TX do FPGA
+#define PIN_UART_TX       17   // TX2 -> JXADC8 (M3)  UART_RX do FPGA
+#define PIN_HEARTBEAT      4   //     -> JXADC10 (N1) alterna a cada HEARTBEAT_MS
+#define PIN_MODO_DEG      26   //     <- JC10 (R18)   1 = alguma zona degradada ou isolada
+// EN da ESP <- JA8 (K2) por um NPN (reset pelo FPGA)
 
 #define PIN_LED            2   // LED da placa: aceso = MQTT conectado, piscando = sem rede
 
@@ -53,10 +37,10 @@
 
 // ===================== Interface com o FPGA =====================
 #define HEARTBEAT_MS           250     // o FPGA considera a ESP morta sem borda por ~2 s
-#define NIBBLE_TIMEOUT_US      2000    // FPGA não baixou REQ depois do ACK: aborta o quadro
-#define ENTRE_NIBBLES_MS       5       // próximo REQ do mesmo quadro tem que vir nesse prazo
+#define UART_TIMEOUT_MS        5       // quadro parado no meio por mais que isso é descartado
+#define UART_RESP_MS           100     // espera da resposta a um pedido
+#define UART_TENTATIVAS        3       // reenvios com o mesmo id
 #define FPGA_SEM_QUADRO_MS     3000    // sem quadro válido nesse prazo: "FPGA sem comunicação"
-#define CMD_ACK_TIMEOUT_MS     2000    // prazo para o FPGA responder a um pedido
 #define CMD_ESTADO_TIMEOUT_MS  1500    // após CMD_ACK, espera o quadro com o estado efetivo
 
 // ===================== Watchdog =====================

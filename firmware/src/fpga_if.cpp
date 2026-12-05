@@ -1,84 +1,31 @@
-// Interface GPIO com a Basys 3.
+// Interface com a Basys 3 por UART (Serial2, 115200 8N1).
 //
-// Quadro FPGA -> ESP (DADOS[3:0] + REQ/ACK, handshake de 4 fases por nibble):
-//   1. FPGA coloca o nibble em DADOS e sobe REQ
-//   2. ESP lê DADOS e sobe ACK
-//   3. FPGA baixa REQ
-//   4. ESP baixa ACK  -> FPGA pode mandar o próximo nibble
-// O FPGA manda um quadro (10 nibbles, ver lib/nucleo/quadro.h) a cada mudança e pelo menos
-// 1 vez por segundo. Assim, depois de um reset, a ESP relê o estado sozinha em até 1 s.
-// Os dois lados têm timeout: se um some no meio do quadro, o outro aborta e recomeça.
-// O checksum descarta quadro corrompido ou começado pela metade.
-//
-// Pedido ESP -> FPGA (ARM_REQ / DISARM_REQ / ISO_REQ, também 4 fases):
-//   1. ESP ajusta ISO_ZONA/ISO_SENTIDO (se for isolamento) e sobe o REQ do pedido
-//   2. FPGA decide, coloca CMD_RES (1 aceito / 0 recusado) e sobe CMD_ACK
-//   3. ESP lê CMD_RES e baixa o REQ
-//   4. FPGA baixa CMD_ACK
-// O estado efetivo vem no próximo quadro.
-#include <driver/gpio.h>
+// Quadro nos dois sentidos: A5 | tipo | tam | dados(tam) | chk, chk = XOR de tipo, tam e dados.
+//   FPGA -> ESP  0x01 ESTADO   8 bytes, a cada mudança e a cada 250 ms
+//                0x02 RESPOSTA id, aceito, motivo
+//                0x03 NACK     motivo (1 checksum/cortado, 2 formato)
+//   ESP -> FPGA  0x10 PEDIDO   id, acao, zona
+// O pedido é repetido até 3 vezes com o mesmo id se a resposta não vier em 100 ms ou vier NACK.
+// O FPGA não executa duas vezes o mesmo id: só devolve a resposta guardada.
+// Heartbeat e MODO_DEGRADADO continuam em pinos próprios (diagnóstico separado da UART).
+#include <esp_random.h>
 #include <esp_task_wdt.h>
-#include <esp_timer.h>
 #include "app.h"
 #include "eventos.h"
 #include "config.h"
 
-static TaskHandle_t hFpga = nullptr;
 static nucleo::GeradorEventos gerador(proximoIncidente);
+static QueueHandle_t filaResp = nullptr;   // respostas e NACKs vindos do FPGA
 
-static inline int lvl(int pin) { return gpio_get_level((gpio_num_t)pin); }
-
-static void IRAM_ATTR isrReq() {
-  BaseType_t acordou = pdFALSE;
-  if (hFpga) vTaskNotifyGiveFromISR(hFpga, &acordou);
-  if (acordou) { portYIELD_FROM_ISR(); }
-}
+struct MsgFpga { uint8_t tipo; uint8_t id; uint8_t aceito; uint8_t motivo; };
 
 void fpgaIniciar() {
-  const int entradas[] = {PIN_DADOS0, PIN_DADOS1, PIN_DADOS2, PIN_DADOS3,
-                          PIN_REQ, PIN_CMD_ACK, PIN_CMD_RES, PIN_MODO_DEG};
-  for (int p : entradas) pinMode(p, INPUT);
-  // Saídas começam em 0 antes de qualquer outra coisa: nenhum pedido "fantasma" no boot.
-  const int saidas[] = {PIN_ACK, PIN_ARM_REQ, PIN_DISARM_REQ, PIN_ISO_REQ,
-                        PIN_ISO_ZONA0, PIN_ISO_ZONA1, PIN_ISO_SENTIDO, PIN_HEARTBEAT};
-  for (int p : saidas) { digitalWrite(p, LOW); pinMode(p, OUTPUT); digitalWrite(p, LOW); }
-}
-
-static inline uint8_t lerNibble() {
-  return (uint8_t)(lvl(PIN_DADOS0) | (lvl(PIN_DADOS1) << 1) | (lvl(PIN_DADOS2) << 2) | (lvl(PIN_DADOS3) << 3));
-}
-
-// Espera REQ = 1 até o prazo. A notificação da interrupção só acorda a tarefa;
-// quem decide é o nível do pino (notificação velha não engana).
-static bool esperarReqAlto(uint32_t prazoMs) {
-  const int64_t limite = esp_timer_get_time() + (int64_t)prazoMs * 1000;
-  while (!lvl(PIN_REQ)) {
-    const int64_t resta = limite - esp_timer_get_time();
-    if (resta <= 0) return false;
-    TickType_t t = pdMS_TO_TICKS(resta / 1000);
-    ulTaskNotifyTake(pdTRUE, t ? t : 1);
-  }
-  return true;
-}
-
-enum class Leitura { OK, NADA, ERRO };
-
-static Leitura lerQuadro(uint8_t n[nucleo::NIBBLES_QUADRO], uint32_t esperaPrimeiroMs) {
-  for (size_t i = 0; i < nucleo::NIBBLES_QUADRO; i++) {
-    if (!esperarReqAlto(i == 0 ? esperaPrimeiroMs : ENTRE_NIBBLES_MS))
-      return i == 0 ? Leitura::NADA : Leitura::ERRO;
-    n[i] = lerNibble();
-    digitalWrite(PIN_ACK, HIGH);
-    const int64_t t0 = esp_timer_get_time();
-    while (lvl(PIN_REQ)) {  // o FPGA responde em ns; espera curta e limitada
-      if (esp_timer_get_time() - t0 > NIBBLE_TIMEOUT_US) {
-        digitalWrite(PIN_ACK, LOW);
-        return Leitura::ERRO;
-      }
-    }
-    digitalWrite(PIN_ACK, LOW);
-  }
-  return Leitura::OK;
+  // heartbeat em 0 antes de qualquer coisa; o pino de TX da UART fica em repouso (1) sozinho
+  digitalWrite(PIN_HEARTBEAT, LOW);
+  pinMode(PIN_HEARTBEAT, OUTPUT);
+  pinMode(PIN_MODO_DEG, INPUT);
+  Serial2.begin(FPGA_BAUD, SERIAL_8N1, PIN_UART_RX, PIN_UART_TX);
+  filaResp = xQueueCreate(4, sizeof(MsgFpga));
 }
 
 bool fpgaComunicando() {
@@ -86,6 +33,25 @@ bool fpgaComunicando() {
   bool ok = g.quadroValido && (millis() - g.quadroMs) < FPGA_SEM_QUADRO_MS;
   xSemaphoreGive(g_mtx);
   return ok;
+}
+
+// 8 bytes do quadro ESTADO -> Quadro (mesma struct da versão GPIO)
+static bool decodificarEstado(const uint8_t* b, nucleo::Quadro& q) {
+  nucleo::Quadro r;
+  r.central = b[0] & 0x07;
+  r.sirene = b[0] & 0x80;
+  if (r.central > nucleo::C_DISPARO) return false;
+  for (int z = 0; z < 4; z++) {
+    r.zonas[z].estado = b[1 + z] & 0x07;
+    r.zonas[z].teste = b[1 + z] & 0x08;
+    r.zonas[z].falha = (b[5] >> z) & 0x01;
+    if (r.zonas[z].estado > nucleo::Z_AL_DEG) return false;
+  }
+  r.origem = b[6] & 0x07;
+  r.atraso_s = b[7];
+  if (r.atraso_s > 120) return false;
+  q = r;
+  return true;
 }
 
 // ---------- eventos -> JSON -> fila ----------
@@ -113,7 +79,6 @@ static void enfileirarEvento(const nucleo::Evento& e) {
     }
     snprintf(zonas + p, sizeof zonas - p, "]");
   }
-  // Os textos vêm de tabelas fixas do firmware (sem aspas), então dá para montar direto.
   char json[TAM_JSON_EVENTO];
   snprintf(json, sizeof json,
            "{\"event_id\":\"%s\",\"incident_id\":%s,\"seq\":%u,\"ts\":%s,\"uptime_ms\":%lu,"
@@ -126,99 +91,147 @@ static void enfileirarEvento(const nucleo::Evento& e) {
   Serial.printf("[evento] %s %s z%u %s\n", id, nucleo::nomeTipoEvento(e.tipo), (unsigned)e.zona, e.motivo);
 }
 
-// ---------- tarefa ----------
+static void tratarEstado(const uint8_t* b) {
+  nucleo::Quadro q;
+  if (!decodificarEstado(b, q)) {
+    xSemaphoreTake(g_mtx, portMAX_DELAY);
+    g.quadrosRuins++;
+    xSemaphoreGive(g_mtx);
+    return;
+  }
+  char cmd[48];
+  bool mudou;
+  xSemaphoreTake(g_mtx, portMAX_DELAY);
+  mudou = !g.quadroValido || !nucleo::mesmoEstado(g.quadro, q);
+  g.quadro = q;
+  g.quadroValido = true;
+  g.quadroMs = millis();
+  g.contQuadros++;
+  memcpy(cmd, g.ultimoCmdId, sizeof cmd);
+  xSemaphoreGive(g_mtx);
+
+  // 1º quadro depois do boot vira referência (gerador não inventa eventos)
+  nucleo::Evento eventos[nucleo::MAX_EVENTOS_POR_QUADRO];
+  const size_t ne = gerador.processar(q, cmd, eventos);
+  for (size_t i = 0; i < ne; i++) enfileirarEvento(eventos[i]);
+  if (mudou) sinalizarEstadoMudou();
+}
+
+// ---------- recepção: máquina de estados por byte ----------
+enum class Rx { INICIO, TIPO, TAM, DADOS, CHK };
+
 void tarefaFpga(void*) {
-  hFpga = xTaskGetCurrentTaskHandle();
-  attachInterrupt(digitalPinToInterrupt(PIN_REQ), isrReq, RISING);
   esp_task_wdt_add(nullptr);
 
-  uint8_t n[nucleo::NIBBLES_QUADRO];
-  nucleo::Evento eventos[nucleo::MAX_EVENTOS_POR_QUADRO];
-  uint32_t ultimoHb = 0;
+  Rx est = Rx::INICIO;
+  uint8_t tipo = 0, tam = 0, n = 0, chk = 0, buf[8];
+  uint32_t ultimoByte = 0, ultimoHb = 0;
   bool hb = false;
 
   for (;;) {
     if (g_travar == TRAVAR_FPGA) travarAgora("fpga");
 
-    const Leitura r = lerQuadro(n, 100);
-    nucleo::Quadro q;
-    if (r == Leitura::OK && nucleo::decodificarQuadro(n, q)) {
-      char cmd[48];
-      bool mudou;
-      xSemaphoreTake(g_mtx, portMAX_DELAY);
-      mudou = !g.quadroValido || !nucleo::mesmoEstado(g.quadro, q);
-      g.quadro = q;
-      g.quadroValido = true;
-      g.quadroMs = millis();
-      g.contQuadros++;
-      memcpy(cmd, g.ultimoCmdId, sizeof cmd);
-      xSemaphoreGive(g_mtx);
-
-      // 1º quadro depois do boot vira referência (gerador não inventa eventos).
-      const size_t ne = gerador.processar(q, cmd, eventos);
-      for (size_t i = 0; i < ne; i++) enfileirarEvento(eventos[i]);
-      if (mudou) sinalizarEstadoMudou();
-    } else if (r != Leitura::NADA) {
+    // quadro parado no meio: descarta
+    if (est != Rx::INICIO && millis() - ultimoByte > UART_TIMEOUT_MS) {
+      est = Rx::INICIO;
       xSemaphoreTake(g_mtx, portMAX_DELAY);
       g.quadrosRuins++;
       xSemaphoreGive(g_mtx);
     }
 
-    const bool deg = lvl(PIN_MODO_DEG);
+    while (Serial2.available()) {
+      const uint8_t c = (uint8_t)Serial2.read();
+      ultimoByte = millis();
+      switch (est) {
+        case Rx::INICIO:
+          if (c == 0xA5) est = Rx::TIPO;
+          break;
+        case Rx::TIPO:
+          tipo = c; chk = c; est = Rx::TAM;
+          break;
+        case Rx::TAM:
+          tam = c; chk ^= c; n = 0;
+          est = (tam == 0) ? Rx::CHK : (tam <= sizeof buf ? Rx::DADOS : Rx::INICIO);
+          break;
+        case Rx::DADOS:
+          buf[n++] = c; chk ^= c;
+          if (n == tam) est = Rx::CHK;
+          break;
+        case Rx::CHK:
+          est = Rx::INICIO;
+          if (c != chk) {
+            xSemaphoreTake(g_mtx, portMAX_DELAY);
+            g.quadrosRuins++;
+            xSemaphoreGive(g_mtx);
+            break;
+          }
+          if (tipo == 0x01 && tam == 8) {
+            tratarEstado(buf);
+          } else if (tipo == 0x02 && tam == 3) {
+            MsgFpga m{0x02, buf[0], buf[1], buf[2]};
+            xQueueSend(filaResp, &m, 0);
+          } else if (tipo == 0x03 && tam == 1) {
+            MsgFpga m{0x03, 0, 0, buf[0]};
+            xQueueSend(filaResp, &m, 0);
+          }
+          break;
+      }
+    }
+
+    const bool deg = digitalRead(PIN_MODO_DEG);
     xSemaphoreTake(g_mtx, portMAX_DELAY);
     g.modoDegradado = deg;
     xSemaphoreGive(g_mtx);
 
-    // Heartbeat para o FPGA: só alterna se esta tarefa está rodando de verdade.
+    // heartbeat para o FPGA: só alterna se esta tarefa está rodando de verdade
     if (millis() - ultimoHb >= HEARTBEAT_MS) {
       ultimoHb = millis();
       hb = !hb;
       digitalWrite(PIN_HEARTBEAT, hb);
     }
 
-    // Progresso verificado: a volta terminou (quadro lido, ou prazo de espera cumprido).
     esp_task_wdt_reset();
+    vTaskDelay(pdMS_TO_TICKS(2));
   }
 }
 
-// Chamado pela tarefa de comandos (uma de cada vez).
+// ---------- pedido (chamado pela tarefa de comandos, um de cada vez) ----------
+static void enviarPedido(uint8_t id, uint8_t acao, uint8_t zona) {
+  const uint8_t q[7] = {0xA5, 0x10, 0x03, id, acao, zona,
+                        (uint8_t)(0x10 ^ 0x03 ^ id ^ acao ^ zona)};
+  Serial2.write(q, sizeof q);
+}
+
 RespostaFpga pedirAoFpga(uint8_t acao, uint8_t zona) {
-  int pino;
-  switch (acao) {
-    case nucleo::A_ARMAR: pino = PIN_ARM_REQ; break;
-    case nucleo::A_DESARMAR: pino = PIN_DISARM_REQ; break;
-    case nucleo::A_ISOLAR:
-    case nucleo::A_REINTEGRAR: pino = PIN_ISO_REQ; break;
-    default: return {false, false};
-  }
-  if (lvl(PIN_CMD_ACK)) return {false, false};  // FPGA ainda preso no pedido anterior
+  // id começa aleatório: depois de um reset da ESP não repete o último id que o FPGA guardou
+  static uint8_t id = 0;
+  if (id == 0) id = (uint8_t)(esp_random() % 255) + 1;
+  id = (id == 255) ? 1 : id + 1;
 
-  if (pino == PIN_ISO_REQ) {
-    const uint8_t z = (uint8_t)(zona - 1);
-    digitalWrite(PIN_ISO_ZONA0, z & 1);
-    digitalWrite(PIN_ISO_ZONA1, (z >> 1) & 1);
-    digitalWrite(PIN_ISO_SENTIDO, acao == nucleo::A_ISOLAR);
-    vTaskDelay(pdMS_TO_TICKS(1));  // dados estáveis antes do REQ
-  }
-  digitalWrite(pino, HIGH);
+  MsgFpga m;
+  while (xQueueReceive(filaResp, &m, 0) == pdTRUE) {}  // descarta resposta velha
 
-  RespostaFpga r{false, false};
-  const uint32_t t0 = millis();
-  while (millis() - t0 < CMD_ACK_TIMEOUT_MS) {
-    if (lvl(PIN_CMD_ACK)) {
-      r.ack = true;
-      r.aceito = lvl(PIN_CMD_RES);
-      break;
+  for (int tent = 0; tent < UART_TENTATIVAS; tent++) {
+    enviarPedido(id, acao, zona);
+    const uint32_t t0 = millis();
+    while (millis() - t0 < UART_RESP_MS) {
+      if (xQueueReceive(filaResp, &m, pdMS_TO_TICKS(10)) != pdTRUE) continue;
+      if (m.tipo == 0x03) break;            // NACK: reenvia já
+      if (m.id != id) continue;             // resposta de outro pedido
+      return {true, m.aceito == 1, m.motivo};
     }
-    vTaskDelay(pdMS_TO_TICKS(1));
+    esp_task_wdt_reset();
   }
-  digitalWrite(pino, LOW);
-  if (r.ack) {  // fase 4: espera o FPGA baixar CMD_ACK
-    const uint32_t t1 = millis();
-    while (lvl(PIN_CMD_ACK) && millis() - t1 < 500) vTaskDelay(pdMS_TO_TICKS(1));
+  return {false, false, 0};
+}
+
+const char* motivoFpga(uint8_t m) {
+  switch (m) {
+    case 0: return "aceito";
+    case 1: return "central nao esta desarmada";
+    case 2: return "desarme remoto bloqueado";
+    case 3: return "pedido invalido";
+    case 4: return "FPGA sem heartbeat da ESP";
+    default: return "motivo desconhecido";
   }
-  digitalWrite(PIN_ISO_ZONA0, LOW);
-  digitalWrite(PIN_ISO_ZONA1, LOW);
-  digitalWrite(PIN_ISO_SENTIDO, LOW);
-  return r;
 }

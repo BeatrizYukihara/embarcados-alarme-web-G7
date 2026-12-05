@@ -10,8 +10,8 @@ struct Compartilhado {
   bool quadroValido = false;     // já recebeu pelo menos um quadro desde o boot
   uint32_t quadroMs = 0;         // millis() do último quadro válido
   uint32_t contQuadros = 0;      // incrementa a cada quadro válido
-  uint32_t quadrosRuins = 0;     // checksum errado / handshake abortado
-  bool modoDegradado = false;    // pino MODO_DEGRADADO (diagnóstico separado do barramento)
+  uint32_t quadrosRuins = 0;     // checksum errado / quadro cortado
+  bool modoDegradado = false;    // pino MODO_DEGRADADO (diagnóstico separado da UART)
   char ultimoCmdId[48] = "";     // último comando entregue ao FPGA (vai no motivo do evento)
 };
 extern Compartilhado g;
@@ -41,8 +41,9 @@ int64_t agoraMs();                    // epoch UTC em ms (só faz sentido com re
 void fpgaIniciar();
 void tarefaFpga(void*);
 bool fpgaComunicando();
-struct RespostaFpga { bool ack; bool aceito; };
+struct RespostaFpga { bool ack; bool aceito; uint8_t motivo; };
 RespostaFpga pedirAoFpga(uint8_t acao, uint8_t zona);
+const char* motivoFpga(uint8_t m);
 
 // ---------- rede.cpp ----------
 void redeIniciar();

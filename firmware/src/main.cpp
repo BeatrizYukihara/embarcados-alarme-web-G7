@@ -1,4 +1,4 @@
-// Firmware da ESP32 do G7: ponte entre a central no FPGA (GPIO) e a nuvem (MQTT/TLS).
+// Firmware da ESP32 do G7: ponte entre a central no FPGA (UART) e a nuvem (MQTT/TLS).
 // A ESP não decide nada do alarme: só informa o que o FPGA diz e repassa pedidos
 // autorizados. Se a ESP travar ou ficar sem rede, a central continua funcionando.
 //
@@ -18,7 +18,7 @@ SemaphoreHandle_t g_mtx;
 volatile uint8_t g_travar = TRAVAR_NADA;
 
 void setup() {
-  fpgaIniciar();  // primeiro: saídas para o FPGA em 0
+  fpgaIniciar();  // primeiro: heartbeat em 0 e Serial2
   pinMode(PIN_LED, OUTPUT);
   Serial.begin(115200);
   delay(50);
