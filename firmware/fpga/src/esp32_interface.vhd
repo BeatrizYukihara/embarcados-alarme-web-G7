@@ -56,6 +56,10 @@ entity esp32_interface is
     ESP_MODO_DEGRADADO: out std_logic;
     ESP_RESET         : out std_logic
   );
+  attribute X_INTERFACE_INFO : string;
+  attribute X_INTERFACE_PARAMETER : string;
+  attribute X_INTERFACE_INFO of rst : signal is "xilinx.com:signal:reset:1.0 rst RST";
+  attribute X_INTERFACE_PARAMETER of rst : signal is "POLARITY ACTIVE_HIGH";
 end entity;
 
 architecture rtl of esp32_interface is
