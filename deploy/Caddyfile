@@ -1,11 +1,11 @@
 172-183-64-92.sslip.io {
 	encode gzip
-
-	# ponte
-	reverse_proxy /api/* localhost:8080
-
-	# painel
-	root * /var/www/g7-painel
-	try_files {path} /index.html
-	file_server
+	handle /api/* {
+		reverse_proxy localhost:8080
+	}
+	handle {
+		root * /var/www/g7-painel
+		try_files {path} /index.html
+		file_server
+	}
 }
