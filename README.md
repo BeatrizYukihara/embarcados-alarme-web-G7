@@ -12,6 +12,7 @@ ESP32 --MQTT/TLS--> EMQX Cloud --> ponte (Node) --> Supabase <-- painel (React)
 - `bridge/` - ponte: assina os tópicos MQTT, grava no Supabase, manda os alertas (e-mail e WhatsApp) e recebe os comandos do painel em `/api`
 - `web/` - painel (React + Vite)
 - `supabase/` - migrations, funções e testes do banco
+- `docs/mqtt.md` - tópicos e mensagens entre a ESP32 e a ponte
 - `deploy/` - config da VM na Azure (Caddy, pm2 e script de atualização)
 
 ## Rodar local
