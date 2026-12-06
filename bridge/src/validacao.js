@@ -64,6 +64,7 @@ export function linhasDeEstado(m, agoraIso = new Date().toISOString()) {
   const linhas = [{
     zona: 0,
     estado: String(m.central.estado ?? 'DESCONHECIDO'),
+    al: false, deg: !!m.central.modo_degradado, isolada: false, manutencao: false, teste: false,
     atraso_s: Number.isInteger(m.central.atraso_s) ? m.central.atraso_s : null,
     display: m.central.display ?? null,
     sirene: !!m.central.sirene,
@@ -77,6 +78,7 @@ export function linhasDeEstado(m, agoraIso = new Date().toISOString()) {
       estado: String(z.estado ?? 'DESCONHECIDO'),
       al: !!z.al, deg: !!z.deg, isolada: !!z.isolada,
       manutencao: !!z.manutencao, teste: !!z.teste,
+      atraso_s: null, display: null, sirene: null,
       ts_dispositivo: ts,
       atualizado_em: agoraIso,
     });
