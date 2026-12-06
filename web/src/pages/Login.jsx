@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
+import Arvore from '../components/Arvore.jsx';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -17,7 +18,9 @@ export default function Login() {
 
   return (
     <form className="login" onSubmit={entrar}>
+      <Arvore />
       <h1>Alarme G7</h1>
+      <p className="saudacao">Boas festas · Grupo 7</p>
       <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
       <input type="password" placeholder="Senha" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required />
       {erro && <p className="erro">{erro}</p>}

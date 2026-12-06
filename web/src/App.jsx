@@ -5,6 +5,7 @@ import Painel from './pages/Painel.jsx';
 import Historico from './pages/Historico.jsx';
 import Estatisticas from './pages/Estatisticas.jsx';
 import Assistente from './pages/Assistente.jsx';
+import Estrela from './components/Estrela.jsx';
 
 const ABAS = [
   { id: 'painel', nome: 'Painel', C: Painel },
@@ -42,7 +43,7 @@ function AppLogado() {
   return (
     <div className="app">
       <header className="topo">
-        <strong>Alarme G7</strong>
+        <strong className="marca"><Estrela /> Alarme G7</strong>
         <button className="link" onClick={() => supabase.auth.signOut()}>Sair</button>
       </header>
       <main className="conteudo"><Atual irPara={setAba} /></main>
