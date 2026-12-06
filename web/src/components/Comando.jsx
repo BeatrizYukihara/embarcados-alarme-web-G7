@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { pedirComando } from '../lib/api.js';
 import { dataHora } from '../lib/tempo.js';
 
+// Desarme por voz é rascunho: só aparece com VITE_DESARME_VOZ=true.
+const VOZ = import.meta.env.VITE_DESARME_VOZ === 'true';
+
 export const ROTULO = {
   PENDENTE: 'aguardando a central confirmar…',
   CONFIRMADO: 'confirmado pela central',
@@ -14,20 +17,17 @@ export const ROTULO = {
 const VERBO = { ARMAR: 'Armar', DESARMAR: 'Desarmar', ISOLAR: 'Isolar', REINTEGRAR: 'Reintegrar' };
 export const textoComando = (c) => `${VERBO[c.acao] ?? c.acao}${c.zona ? ` zona ${c.zona}` : ''}: ${ROTULO[c.status]}`;
 
-export default function Comando({ central, ultimo }) {
-  const [pedindoSenha, setPedindoSenha] = useState(false);
-  const [senha, setSenha] = useState('');
+export default function Comando({ central, ultimo, irPara }) {
   const [erro, setErro] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
   const pendente = ultimo?.status === 'PENDENTE';
   const armada = ['ARMADA', 'ATRASO', 'DISPARO', 'ARMANDO'].includes(central?.estado);
 
-  async function enviar(acao, s) {
+  async function enviar(acao) {
     setEnviando(true); setErro(null);
     try {
-      await pedirComando({ acao, senha: s });
-      setPedindoSenha(false); setSenha('');
+      await pedirComando({ acao });
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -38,18 +38,12 @@ export default function Comando({ central, ultimo }) {
   return (
     <div className="comando">
       {!armada && <button className="botao armar" disabled={pendente || enviando} onClick={() => enviar('ARMAR')}>Armar a casa</button>}
-      {armada && !pedindoSenha && (
-        <button className="botao desarmar" disabled={pendente || enviando} onClick={() => setPedindoSenha(true)}>Desarmar</button>
-      )}
-      {pedindoSenha && (
-        <form className="senha" onSubmit={(e) => { e.preventDefault(); enviar('DESARMAR', senha); }}>
-          <label>Digite sua senha para desarmar</label>
-          <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus required />
-          <div className="linha">
-            <button type="button" className="botao secundario" onClick={() => { setPedindoSenha(false); setSenha(''); }}>Cancelar</button>
-            <button className="botao desarmar" disabled={enviando}>Confirmar</button>
-          </div>
-        </form>
+      {armada && (
+        <div className="como-desarmar">
+          <strong>Para desarmar</strong>
+          <span>Use o botão na casa.{VOZ ? ' Também dá para pedir por voz no Assistente (com senha).' : ''}</span>
+          {VOZ && irPara && <button className="botao secundario" onClick={() => irPara('assistente')}>🎤 Desarmar por voz</button>}
+        </div>
       )}
       {erro && <p className="msg erro">{erro}</p>}
       {ultimo && (

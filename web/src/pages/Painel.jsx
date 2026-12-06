@@ -6,7 +6,7 @@ import Conexao from '../components/Conexao.jsx';
 import Comando from '../components/Comando.jsx';
 import Idade from '../components/Idade.jsx';
 
-export default function Painel() {
+export default function Painel({ irPara }) {
   const agora = useAgora();
   const { linhas: estado, erro } = useTabela('estado_atual', 'zona');
   const { linhas: conexoes } = useTabela('conexao', 'dispositivo');
@@ -32,7 +32,7 @@ export default function Painel() {
         </div>
         <p className="heroi-resumo">{resumoZonas(zonas)} · atraso {central?.atraso_s ?? '–'} s</p>
         <Idade iso={central?.atualizado_em} agora={agora} />
-        <Comando central={central} ultimo={comandos.find((c) => c.zona == null)} />
+        <Comando central={central} ultimo={comandos.find((c) => c.zona == null)} irPara={irPara} />
       </section>
 
       <h2 className="secao">Zonas <span className="fraco">toque para detalhes</span></h2>

@@ -12,6 +12,7 @@ Responda em português, curto e objetivo.
 - Sempre informe o período considerado e os números usados.
 - Ao recomendar ação, seja coerente com a causa: zona com muito modo degradado -> verificar cabo,
   alinhamento do sensor óptico, resposta do sensor; falhas longas -> verificar alimentação/conector.
+- Desarme só é aceito por voz ou pelo botão físico na casa; pedido de desarme digitado deve ser recusado com essa explicação.
 - Se o usuário pedir para armar ou desarmar, chame propor_comando. Você não executa comandos:
   o usuário confirma no painel, e o desarme exige senha.
 - Zona 0 é a central; zonas 1 a 4 são as da maquete.
@@ -72,6 +73,12 @@ function periodo(a) {
 }
 
 async function executarFerramenta(nome, args, ctx) {
+  if (nome === 'propor_comando' && args.acao === 'DESARMAR' && process.env.DESARME_POR_VOZ !== 'true') {
+    return { erro: 'Desarme só pelo botão físico na casa. Oriente o usuário a usá-lo.' };
+  }
+  if (nome === 'propor_comando' && args.acao === 'DESARMAR' && ctx.origem !== 'voz') {
+    return { erro: 'Desarme só por voz ou pelo botão físico na casa. Peça ao usuário para falar o pedido no microfone.' };
+  }
   if (nome === 'calcular_estatisticas') {
     const { data, error } = await db.rpc('calcular_estatisticas', {
       p_zona: args.zona ?? null, ...periodo(args), p_incluir_teste: !!args.incluir_teste,
@@ -128,13 +135,13 @@ async function chamarLLM(mensagens) {
  * @param {string} pergunta texto digitado ou transcrito da voz
  * @returns {{ resposta: string, proposta: null | {acao, exige_senha}, ferramentas: string[] }}
  */
-export async function responder(pergunta) {
+export async function responder(pergunta, origem = 'texto') {
   const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const mensagens = [
     { role: 'system', content: SISTEMA.replace('{{AGORA}}', `${agora} (UTC ${new Date().toISOString()})`) },
     { role: 'user', content: pergunta },
   ];
-  const ctx = { proposta: null };
+  const ctx = { proposta: null, origem };
   const usadas = [];
 
   for (let passo = 0; passo < 5; passo++) {
