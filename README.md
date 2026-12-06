@@ -1,1 +1,52 @@
+# Alarme perimétrico G7 - web
 
+Parte de nuvem do projeto final de Sistemas Embarcados (Mackenzie): ponte MQTT, banco e painel.
+O hardware (VHDL, IPs, firmware da ESP32 e maquete) fica em [embarcados-alarme-hardware-G7](https://github.com/BeatrizYukihara/embarcados-alarme-hardware-G7).
+
+```
+ESP32 --MQTT/TLS--> EMQX Cloud --> ponte (Node) --> Supabase <-- painel (React)
+```
+
+## Pastas
+
+- `bridge/` - ponte: assina os tópicos MQTT, grava no Supabase, manda os alertas (e-mail e WhatsApp) e recebe os comandos do painel em `/api`
+- `web/` - painel (React + Vite)
+- `supabase/` - migrations, funções e testes do banco
+- `deploy/` - config da VM na Azure (Caddy, pm2 e script de atualização)
+
+## Rodar local
+
+```bash
+cd bridge
+cp .env.example .env    # colocar usuario/senha do broker, chaves do supabase e senha do e-mail
+npm install
+npm start
+
+cd ../web
+cp .env.example .env.local    # url e chave anon do supabase
+npm install
+npm run dev
+```
+
+Não rodar a ponte local junto com a da VM, as duas usam o mesmo client id no broker.
+
+## Deploy
+
+Ponte e painel rodam numa VM Ubuntu na Azure. O Caddy serve o painel em `/` e passa `/api` para a ponte, que roda no pm2.
+Painel: https://172-183-64-92.sslip.io
+
+Primeira vez na VM (Node 20, pm2 e Caddy já instalados):
+
+```bash
+git clone https://github.com/BeatrizYukihara/embarcados-alarme-web-G7.git
+cd embarcados-alarme-web-G7
+cp bridge/.env.example bridge/.env    # mesmas chaves do .env da ponte
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo mkdir -p /var/www/g7-painel
+pm2 start deploy/ecosystem.config.cjs && pm2 save
+./deploy/atualizar.sh
+```
+
+Para atualizar depois: `./deploy/atualizar.sh`.
+
+O banco é criado aplicando os arquivos de `supabase/migrations` em ordem no SQL Editor do Supabase.
