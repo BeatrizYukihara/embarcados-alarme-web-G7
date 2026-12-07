@@ -103,3 +103,35 @@ export function montarTextoAlerta(evento) {
     zonas,
   };
 }
+
+export function montarTextoZonaExtra(evento) {
+  const quando = new Date(evento.ts ?? Date.now()).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const teste = evento.teste ? ' [TESTE]' : '';
+  const deg = evento.degradado ? ' (sem confirmação do segundo sensor)' : '';
+  return {
+    assunto: `ALARME G7${teste}: zona ${evento.zona} também violada`,
+    texto:
+      `Com o alarme já disparado, mais uma zona foi violada${teste}\n` +
+      `Zona: ${evento.zona}${deg}\n` +
+      `Horário: ${quando}\n` +
+      `Motivo: ${evento.motivo ?? '-'}\n` +
+      `Evento: ${evento.event_id} / incidente ${evento.incident_id ?? '-'}`,
+    zonas: [evento.zona],
+  };
+}
+
+export function montarTextoFalha(evento) {
+  const quando = new Date(evento.ts ?? Date.now()).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const teste = evento.teste ? ' [TESTE]' : '';
+  return {
+    assunto: `ALARME G7${teste}: falha na zona ${evento.zona}`,
+    texto:
+      `Falha diagnosticada${teste}\n` +
+      `Zona: ${evento.zona} (modo degradado)\n` +
+      `Horário: ${quando}\n` +
+      `Motivo: ${evento.motivo ?? '-'}\n` +
+      `Evento: ${evento.event_id}\n` +
+      `Verifique sensor, cabo e conector da zona.`,
+    zonas: [evento.zona],
+  };
+}

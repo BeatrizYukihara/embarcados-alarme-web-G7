@@ -1,7 +1,7 @@
 // Alertas do disparo. Cada canal é opcional: só envia se estiver configurado no .env.
 import nodemailer from 'nodemailer';
 import { db } from './db.js';
-import { montarTextoAlerta } from './validacao.js';
+import { montarTextoAlerta, montarTextoZonaExtra, montarTextoFalha } from './validacao.js';
 
 const env = process.env;
 
@@ -61,8 +61,11 @@ export function canaisConfigurados() {
   return canais.map((c) => c.nome);
 }
 
-export async function enviarAlertaDisparo(evento) {
-  const msg = montarTextoAlerta(evento);
+export const enviarAlertaDisparo = (evento) => enviarAlerta(evento, montarTextoAlerta(evento));
+export const enviarAlertaZonaExtra = (evento) => enviarAlerta(evento, montarTextoZonaExtra(evento));
+export const enviarAlertaFalha = (evento) => enviarAlerta(evento, montarTextoFalha(evento));
+
+async function enviarAlerta(evento, msg) {
   if (!canais.length) {
     console.warn('[alerta] nenhum canal configurado; alerta só no log:', msg.assunto);
     return;
