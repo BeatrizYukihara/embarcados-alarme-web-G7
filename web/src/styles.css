@@ -11,8 +11,17 @@
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
 }
+:root[data-tema="escuro"] {
+    --fundo: #0b1411; --superficie: #121e1a; --borda: #223129; --texto: #ece7dc; --fraco: #9aa59e;
+    --ok: #5fcf89; --ok-bg: #10291c; --atencao: #f2b544; --atencao-bg: #2b2110;
+    --perigo: #ff6b62; --perigo-bg: #3b1413; --neutro: #a6afa9; --neutro-bg: #1a2621;
+    --info: #8fb8e6; --info-bg: #132231; --primario: #2c7a51; --primario-forte: #236342;
+    --ouro: #d6b46a; --ouro-suave: rgba(214,180,106,.14); --neve: rgba(236,231,220,.09);
+    --sombra: none;
+    color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
     --fundo: #0b1411; --superficie: #121e1a; --borda: #223129; --texto: #ece7dc; --fraco: #9aa59e;
     --ok: #5fcf89; --ok-bg: #10291c; --atencao: #f2b544; --atencao-bg: #2b2110;
     --perigo: #ff6b62; --perigo-bg: #3b1413; --neutro: #a6afa9; --neutro-bg: #1a2621;
@@ -54,6 +63,10 @@ button:disabled { opacity: .45; cursor: default; }
 .botao.secundario { background: var(--neutro-bg); width: 100%; margin-top: 10px; }
 .comando > .botao { width: 100%; font-size: 1.1rem; min-height: 54px; margin-top: 14px; }
 button.link { color: var(--fraco); padding: 6px; }
+.topo-acoes { display: flex; align-items: center; gap: 4px; }
+.botao-tema { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ouro); border: 1px solid var(--borda); background: var(--superficie); }
+.botao-tema:hover { border-color: var(--ouro); }
+.login .botao-tema { position: absolute; top: 12px; right: 12px; }
 
 /* Estrutura */
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -99,7 +112,8 @@ button.link { color: var(--fraco); padding: 6px; }
 }
 /* neve acumulada em cima do cartão */
 .heroi.tom-ok::after, .heroi.tom-neutro::after { content: ''; position: absolute; left: 16px; right: 16px; top: -15px; height: 12px; filter: drop-shadow(0 -1px 1px rgba(60,50,30,.18)); pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%0A%3Cpath d='M0 14V9C6 9 8 4 16 4C24 4 25 8 33 8C40 8 42 2 51 2C60 2 61 7 69 7C77 7 79 3 88 3C97 3 98 8 106 8C112 8 115 9 120 9V14Z' fill='white'/%3E%3C/svg%3E") 0 0 / 120px 12px repeat-x; }
-@media (prefers-color-scheme: dark) { .heroi.tom-ok::after, .heroi.tom-neutro::after { opacity: .85; } }
+:root[data-tema="escuro"] .heroi.tom-ok::after, :root[data-tema="escuro"] .heroi.tom-neutro::after { opacity: .85; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) .heroi.tom-ok::after, :root:not([data-tema="claro"]) .heroi.tom-neutro::after { opacity: .85; } }
 /* gorro no display quando está tudo calmo */
 .heroi.tom-ok .display, .heroi.tom-neutro .display { position: relative; }
 .heroi.tom-ok .display::before, .heroi.tom-neutro .display::before { content: ''; position: absolute; width: 40px; height: 34px; top: -22px; right: -14px; transform: rotate(14deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='34' viewBox='0 0 40 34'%3E%0A%3Cpath d='M6 26C8 14 16 4 27 4C33 4 36 9 37 15L33 16C32 12 30 10 27 11C22 13 21 20 22 26Z' fill='%23b3262d'/%3E%0A%3Cpath d='M27 4C31 4 34 6 35 9C32 8 29 9 27 11Z' fill='%238e1d23'/%3E%0A%3Crect x='3' y='24' width='23' height='7' rx='3.5' fill='%23f7f3ea'/%3E%0A%3Ccircle cx='35' cy='17' r='4' fill='%23f7f3ea'/%3E%3C/svg%3E") center / contain no-repeat; }

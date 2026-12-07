@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import Arvore from '../components/Arvore.jsx';
+import BotaoTema from '../components/BotaoTema.jsx';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -18,6 +19,7 @@ export default function Login() {
 
   return (
     <form className="login" onSubmit={entrar}>
+      <BotaoTema />
       <Arvore />
       <h1>Alarme G7</h1>
       <p className="saudacao">Boas festas · Grupo 7</p>
