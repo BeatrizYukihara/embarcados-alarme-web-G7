@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import { config } from './config.js';
 import { validarEvento, linhasDeEstado } from './validacao.js';
-import { enviarAlertaDisparo } from './alertas.js';
+import { enviarAlertaDisparo, enviarAlertaZonaExtra, enviarAlertaFalha } from './alertas.js';
 
 export async function tratarEvento(msg) {
   const { erros, linha } = validarEvento(msg);
@@ -19,9 +19,33 @@ export async function tratarEvento(msg) {
   const novo = data && data.length > 0;
   console.log(`[evento] ${linha.event_id} z${linha.zona} ${linha.tipo}${novo ? '' : ' (duplicado, ignorado)'}`);
 
-  // Só alerta na primeira vez que o DISPARO chega.
-  if (novo && linha.tipo === 'DISPARO') {
-    enviarAlertaDisparo(msg).catch((e) => console.error('[alerta]', e));
+  if (novo) await alertar(linha, msg);
+}
+
+// zonas ja avisadas no disparo atual (null = central fora de disparo)
+let avisadas = null;
+
+async function centralEmDisparo() {
+  if (avisadas) return true;
+  const { data } = await db.from('estado_atual').select('estado').eq('zona', 0).maybeSingle();
+  return data?.estado === 'DISPARO';
+}
+
+async function alertar(linha, msg) {
+  const erro = (e) => console.error('[alerta]', e);
+  if (linha.tipo === 'DISPARO') {
+    avisadas = new Set(msg.zonas ?? []);
+    enviarAlertaDisparo(msg).catch(erro);
+  } else if (linha.tipo === 'DESARMADA' || linha.tipo === 'ARMADA') {
+    avisadas = null;
+  } else if (linha.tipo === 'FALHA') {
+    enviarAlertaFalha(msg).catch(erro);
+  } else if (['EVIDENCIA', 'AL_NORMAL', 'AL_DEG'].includes(linha.tipo) && linha.zona >= 1) {
+    if (!(await centralEmDisparo())) return;
+    avisadas ??= new Set();
+    if (avisadas.has(linha.zona)) return;
+    avisadas.add(linha.zona);
+    enviarAlertaZonaExtra(msg).catch(erro);
   }
 }
 

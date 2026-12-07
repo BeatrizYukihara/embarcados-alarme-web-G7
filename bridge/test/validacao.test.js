@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarEvento, validarResposta, linhasDeEstado, montarTextoAlerta } from '../src/validacao.js';
+import { validarEvento, validarResposta, linhasDeEstado, montarTextoAlerta, montarTextoZonaExtra, montarTextoFalha } from '../src/validacao.js';
 
 const base = { event_id: 'c1-000001', incident_id: 'c1-inc-1', seq: 1, ts: '2026-12-01T22:00:00Z', zona: 2, tipo: 'EVIDENCIA', estado: 'CONFIRMA' };
 
@@ -50,4 +50,13 @@ test('texto do alerta informa as zonas violadas', () => {
   assert.match(m.assunto, /zona\(s\) 1, 4/);
   assert.match(m.assunto, /TESTE/);
   assert.match(m.texto, /Zonas violadas: 1, 4/);
+});
+
+test('texto de zona extra e de falha', () => {
+  const z = montarTextoZonaExtra({ ...base, zona: 3, tipo: 'AL_DEG', degradado: true });
+  assert.match(z.assunto, /zona 3 também violada/);
+  assert.deepEqual(z.zonas, [3]);
+  const f = montarTextoFalha({ ...base, zona: 2, tipo: 'FALHA', motivo: 'F=1', teste: true });
+  assert.match(f.assunto, /TESTE.*falha na zona 2/);
+  assert.match(f.texto, /F=1/);
 });
