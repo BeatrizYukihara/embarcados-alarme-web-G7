@@ -1,0 +1,44 @@
+name: Deploy
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  vm:
+    # automatico so com CI verde num push na main e a variavel DEPLOY_AUTOMATICO=true
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       vars.DEPLOY_AUTOMATICO == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VM: embarcados_g7@172.183.64.92
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Chave ssh
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy
+
+      - name: Atualiza a vm
+        run: ssh -i ~/.ssh/deploy -o BatchMode=yes -o ConnectTimeout=20 "$VM" "$SHA"
+
+      - name: Confere painel e ponte
+        run: |
+          sleep 5
+          curl -fsS https://172-183-64-92.sslip.io/ > /dev/null
+          curl -fsS https://172-183-64-92.sslip.io/api/saude

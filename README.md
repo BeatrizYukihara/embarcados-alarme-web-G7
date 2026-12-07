@@ -50,4 +50,6 @@ pm2 start deploy/ecosystem.config.cjs && pm2 save
 
 Para atualizar depois: `./deploy/atualizar.sh`.
 
+Deploy pelo GitHub Actions (`.github/workflows/deploy.yml`): depois do CI passar na main, roda o `atualizar.sh` na VM por ssh. Só é automático com a variável `DEPLOY_AUTOMATICO=true` no repo; sem ela, rodar manual em Actions > Deploy > Run workflow. Precisa dos secrets `VM_SSH_KEY` e `VM_KNOWN_HOSTS`, e a chave pública na VM com `command="/home/embarcados_g7/embarcados-alarme-web-G7/deploy/atualizar.sh",restrict` no `authorized_keys`.
+
 O banco é criado aplicando os arquivos de `supabase/migrations` em ordem no SQL Editor do Supabase.
