@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { pedirComando } from '../lib/api.js';
 import { dataHora } from '../lib/tempo.js';
+import IconeMicrofone from './IconeMicrofone.jsx';
 
 // Desarme por voz é rascunho: só aparece com VITE_DESARME_VOZ=true.
 const VOZ = import.meta.env.VITE_DESARME_VOZ === 'true';
@@ -42,7 +43,7 @@ export default function Comando({ central, ultimo, irPara }) {
         <div className="como-desarmar">
           <strong>Para desarmar</strong>
           <span>Use o botão na casa.{VOZ ? ' Também dá para pedir por voz no Assistente (com senha).' : ''}</span>
-          {VOZ && irPara && <button className="botao secundario" onClick={() => irPara('assistente')}>🎤 Desarmar por voz</button>}
+          {VOZ && irPara && <button className="botao secundario" onClick={() => irPara('assistente')}><IconeMicrofone tamanho={18} /> Desarmar por voz</button>}
         </div>
       )}
       {erro && <p className="msg erro">{erro}</p>}

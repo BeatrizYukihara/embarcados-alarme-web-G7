@@ -198,7 +198,11 @@ button.link { color: var(--fraco); padding: 6px; }
 .chat li.agente { align-self: flex-start; background: var(--superficie); border: 1px solid var(--borda); border-bottom-left-radius: 6px; }
 .chat li.dica { color: var(--fraco); max-width: 100%; }
 .entrada { position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 8px 16px; background: var(--fundo); border-top: 1px solid var(--borda); }
-.entrada button.ouvindo { background: var(--perigo); color: #fff; }
+.entrada button.microfone { flex: none; width: 46px; padding: 0; display: grid; place-items: center; color: var(--ouro); background: var(--superficie); border: 1px solid var(--borda); }
+.entrada button.microfone:hover:not(:disabled) { border-color: var(--ouro); }
+.entrada button.ouvindo { background: var(--perigo); border-color: var(--perigo); color: #fff; animation: ouvindo 1.2s infinite; }
+@keyframes ouvindo { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--perigo) 25%, transparent); } }
+.botao.secundario svg { vertical-align: -3px; margin-right: 4px; }
 .proposta { border-color: var(--atencao); display: flex; flex-direction: column; gap: 8px; }
 
 @media (min-width: 720px) {

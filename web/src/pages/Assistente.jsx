@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, pedirComando } from '../lib/api.js';
+import IconeMicrofone from '../components/IconeMicrofone.jsx';
 
 // Texto e voz chegam à MESMA função (perguntar) e ao mesmo endpoint autenticado.
 const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -84,7 +85,7 @@ export default function Assistente() {
 
       <form className="entrada" onSubmit={(e) => { e.preventDefault(); perguntar(texto, 'painel'); }}>
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pergunte ou peça…" disabled={ocupado} />
-        <button type="button" className={ouvindo ? 'ouvindo' : ''} onClick={ouvir} disabled={ocupado} aria-label="Falar">🎤</button>
+        <button type="button" className={`microfone ${ouvindo ? 'ouvindo' : ''}`} onClick={ouvir} disabled={ocupado} aria-label={ouvindo ? 'Ouvindo' : 'Falar'} title={ouvindo ? 'Ouvindo…' : 'Falar'}><IconeMicrofone /></button>
         <button className="primario" disabled={ocupado}>Enviar</button>
       </form>
     </div>
