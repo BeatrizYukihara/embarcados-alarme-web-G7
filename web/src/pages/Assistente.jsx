@@ -1,17 +1,19 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, pedirComando } from '../lib/api.js';
 
 // Texto e voz chegam à MESMA função (perguntar) e ao mesmo endpoint autenticado.
 const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export default function Assistente() {
-  const [msgs, setMsgs] = useState([]);
+  const [msgs, setMsgs] = useState(() => JSON.parse(sessionStorage.getItem('chat') || '[]'));
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [ouvindo, setOuvindo] = useState(false);
   const [proposta, setProposta] = useState(null);
   const [senha, setSenha] = useState('');
   const origemRef = useRef('painel');
+
+  useEffect(() => { sessionStorage.setItem('chat', JSON.stringify(msgs.slice(-50))); }, [msgs]);
 
   async function perguntar(pergunta, origem) {
     if (!pergunta.trim()) return;
