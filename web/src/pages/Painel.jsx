@@ -1,5 +1,5 @@
 import { useTabela } from '../lib/useTabela.js';
-import { useAgora } from '../lib/tempo.js';
+import { useAgora, idadeS } from '../lib/tempo.js';
 import { interpretarCentral, resumoZonas } from '../lib/interpretar.js';
 import ZonaCard from '../components/ZonaCard.jsx';
 import Conexao from '../components/Conexao.jsx';
@@ -17,6 +17,9 @@ export default function Painel({ irPara }) {
   const central = estado.find((l) => l.zona === 0);
   const zonas = estado.filter((l) => l.zona > 0).sort((a, b) => a.zona - b.zona);
   const info = interpretarCentral(central, zonas);
+  // resultado de comando velho some depois de 5 min (pendente continua aparecendo)
+  const ultimoCmd = comandos.find((c) => c.zona == null);
+  const ultimo = ultimoCmd && (ultimoCmd.status === 'PENDENTE' || idadeS(ultimoCmd.emitido_em, agora) < 300) ? ultimoCmd : null;
 
   return (
     <>
@@ -32,7 +35,7 @@ export default function Painel({ irPara }) {
         </div>
         <p className="heroi-resumo">{resumoZonas(zonas)} · atraso {central?.atraso_s ?? '–'} s</p>
         <Idade iso={central?.atualizado_em} agora={agora} />
-        <Comando central={central} ultimo={comandos.find((c) => c.zona == null)} irPara={irPara} />
+        <Comando central={central} ultimo={ultimo} irPara={irPara} />
       </section>
 
       <h2 className="secao">Zonas <span className="fraco">toque para detalhes</span></h2>
