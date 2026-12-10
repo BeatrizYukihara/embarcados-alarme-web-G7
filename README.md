@@ -3,9 +3,19 @@
 Parte de nuvem do projeto final de Sistemas Embarcados (Mackenzie): ponte MQTT, banco e painel.
 O hardware (VHDL, IPs, firmware da ESP32 e maquete) fica em [embarcados-alarme-hardware-G7](https://github.com/BeatrizYukihara/embarcados-alarme-hardware-G7).
 
+```mermaid
+flowchart LR
+  F[Basys 3<br>central] <-- UART --> E[ESP32]
+  E <-- MQTT/TLS QoS 1 --> B[EMQX Cloud]
+  B <--> P[ponte Node<br>VM Azure]
+  P --> S[(Supabase<br>histórico)]
+  P --> A[alertas<br>e-mail / WhatsApp]
+  W[painel React] -- login --> S
+  W -- comandos /api --> P
+  L[agente LLM] -. só propõe .-> P
 ```
-ESP32 --MQTT/TLS--> EMQX Cloud --> ponte (Node) --> Supabase <-- painel (React)
-```
+
+O painel não fala MQTT: os comandos vão para a ponte, que confere login, senha e validade (15 s) antes de publicar. O FPGA confirma ou recusa cada comando, e desarme pelo app é sempre recusado.
 
 ## Pastas
 
