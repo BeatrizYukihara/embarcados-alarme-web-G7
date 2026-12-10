@@ -25,6 +25,16 @@ O painel não fala MQTT: os comandos vão para a ponte, que confere login, senha
 - `docs/mqtt.md` - tópicos e mensagens entre a ESP32 e a ponte
 - `deploy/` - config da VM na Azure (Caddy, pm2 e script de atualização)
 
+## Painel
+
+<p>
+<img src="docs/painel/02_painel_armada.png" width="230">
+<img src="docs/painel/03_painel_alarme_disparado.png" width="230">
+<img src="docs/painel/05_historico_eventos.png" width="230">
+</p>
+
+Outras telas (login, zona degradada, estatísticas e assistente) em `docs/painel/`.
+
 ## Rodar local
 
 ```bash
