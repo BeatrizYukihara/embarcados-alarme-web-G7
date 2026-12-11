@@ -3,6 +3,8 @@
 Parte de nuvem do projeto final de Sistemas Embarcados (Mackenzie): ponte MQTT, banco e painel.
 O hardware (VHDL, IPs, firmware da ESP32 e maquete) fica em [embarcados-alarme-hardware-G7](https://github.com/BeatrizYukihara/embarcados-alarme-hardware-G7).
 
+Vídeo: https://youtu.be/JeXXID9FUMk
+
 ![arquitetura](docs/arquitetura.png)
 
 O painel não fala MQTT: os comandos vão para a ponte, que confere login, senha e validade (15 s) antes de publicar. O FPGA confirma ou recusa cada comando, e desarme pelo app é sempre recusado.
